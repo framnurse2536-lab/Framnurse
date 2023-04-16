@@ -7,6 +7,7 @@ import { osmEntity } from '../osm';
 import { svgPointTransform } from './helpers';
 import { svgTagClasses } from './tag_classes';
 import { presetManager } from '../presets';
+import { getRadiusInPixels, getRadiusTag } from '../core';
 import { textWidth, isAddressPoint } from './labels';
 
 export function svgPoints(projection, context) {
@@ -87,6 +88,7 @@ export function svgPoints(projection, context) {
 
 
     function drawPoints(selection, graph, entities, filter) {
+        const selected = context.selectedIDs();
         var wireframe = context.surface().classed('fill-wireframe');
         var zoom = geoScaleToZoom(projection.scale());
         var base = context.history().base();
@@ -121,6 +123,20 @@ export function svgPoints(projection, context) {
         enter
             .append('path')
             .call(markerPath, 'shadow');
+
+        // Highlighted vertices with a radius/diameter get a circle
+        const circles = groups
+            .selectAll('.radius')
+            .data(d => selected.includes(d.id) && getRadiusTag(d.tags) ? [d] : [], fastEntityKey);
+
+        circles.exit().remove();
+        circles.enter()
+            .append('circle')
+            .attr('class', 'radius')
+            .merge(circles)
+            .attr('r', node =>
+                Math.max(0, getRadiusInPixels(node, context.projection))
+            );
 
         enter.each(function(d) {
             if (isAddressPoint(d.tags)) return;
@@ -172,6 +188,13 @@ export function svgPoints(projection, context) {
         touchLayer
             .call(drawTargets, graph, points, filter);
     }
+
+    drawPoints.drawSelected = (selection, graph, extent) => {
+        const selectedIds = context.selectedIDs();
+        const filter = (d) => selectedIds.includes(d.id);
+        const seletcedEntities = selectedIds.map(id => graph.hasEntity(id)).filter(Boolean);
+        drawPoints(selection, graph, seletcedEntities, filter, extent, false);
+    };
 
 
     return drawPoints;

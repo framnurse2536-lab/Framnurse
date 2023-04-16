@@ -376,6 +376,7 @@ export function rendererMap(context) {
         if (mode && mode.id === 'select') {
             // update selected vertices - the user might have just double-clicked a way,
             // creating a new vertex, triggering a partial redraw without a mode change
+            surface.call(drawPoints.drawSelected, graph, map.extent());
             surface.call(drawVertices.drawSelected, graph, map.extent());
         }
 
