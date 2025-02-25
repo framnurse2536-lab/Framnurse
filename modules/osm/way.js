@@ -26,6 +26,7 @@ osmWay.prototype = Object.create(osmEntity.prototype);
 
 const prototype = {
     type: 'way',
+    /** @type {string[]} */
     nodes: [],
 
 

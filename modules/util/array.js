@@ -54,6 +54,7 @@ export function utilArrayUnion(a, b) {
 // var a = [1,1,2,3,3];
 // utilArrayUniq(a)
 //   [1,2,3]
+/** @template T @param {T[]} a */
 export function utilArrayUniq(a) {
     return Array.from(new Set(a));
 }
@@ -138,6 +139,7 @@ export function utilArrayGroupBy(a, key) {
 //     { type: 'Cat', name: 'Tiger' },
 //     { type: 'Cat', name: 'Leo' }
 //   }
+/** @template T @param {T[]} a @param {keyof T} key @returns {T[]} */
 export function utilArrayUniqBy(a, key) {
     var seen = new Set();
     return a.reduce(function(acc, item) {
@@ -149,3 +151,11 @@ export function utilArrayUniqBy(a, key) {
         return acc;
     }, []);
 }
+
+/**
+ * Function composition, like lodash's `pipeline`
+ * @template T
+ * @param  {...(value: T) => T} functions
+ * @returns {(value: T) => T}
+ */
+export const pipe = (...functions) => x0 => functions.reduce((x, f) => f(x), x0);

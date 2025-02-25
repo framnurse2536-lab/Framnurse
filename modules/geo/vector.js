@@ -27,6 +27,14 @@ export function geoVecFloor(a) {
     return [ Math.floor(a[0]), Math.floor(a[1]) ];
 }
 
+/**
+ * @import { Vec2 } from "../actions/divide"
+ *
+ * @param {Vec2} a
+ * @param {Vec2} b
+ * @param {number} t
+ * @returns {Vec2}
+ */
 // linear interpolation
 export function geoVecInterp(a, b, t) {
     return [
