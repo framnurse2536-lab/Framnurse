@@ -65,6 +65,7 @@ coreGraph.prototype = {
     },
 
 
+    /** @param {iD.OsmNode} entity @returns {iD.OsmWay[]} */
     parentWays: function(entity) {
         var parents = this._parentWays[entity.id];
         var result = [];
@@ -107,6 +108,7 @@ coreGraph.prototype = {
     },
 
 
+    /** @returns {iD.OsmNode[]} */
     childNodes: function(entity) {
         if (this._childNodes[entity.id]) return this._childNodes[entity.id];
         if (!entity.nodes) return [];
