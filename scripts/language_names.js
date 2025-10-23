@@ -39,6 +39,7 @@ function getCLDROverrides() {
     'bha': {
       nativeName: 'भरीयाटी'
     },
+    'blk': { nativeName: 'ပအိုဝ်ႏဘာႏသာႏ'},
     'brh': {
       nativeName: 'براہوئی'
     },
@@ -129,10 +130,16 @@ function getCLDROverrides() {
     'kls': {
       nativeName: 'Kal\'as\'amondr'
     },
+    'ko-Hani': {
+      base: 'ko',
+      script: 'Hani',
+      nativeName: '韓國語(漢字)'
+    },
     'ko-Latn': {
       base: 'ko',
       script: 'Latn'
     },
+    ksw: { nativeName: 'ကညီကျိာ်'},
     'mnc-Latn': {
       base: 'mnc',
       script: 'Latn',
@@ -173,6 +180,7 @@ function getCLDROverrides() {
     'pnb': {
       nativeName: 'پنجابی'
     },
+    prk: { nativeName: 'Lox vax'},
     rop: { nativeName: 'Australian Kriol' },
     rrm: { nativeName: 'Moriori' },
     'scl': {
@@ -192,6 +200,11 @@ function getCLDROverrides() {
     ulk: { nativeName: 'Meriam Mir' },
     'wbl': {
       nativeName: 'وخی'
+    },
+    'vi-Hani': {
+      base: 'vi',
+      script: 'Hani',
+      nativeName: '㗂越（漢喃）'
     },
     wlp: { nativeName: 'Warlpiri' },
     'wuu': {
@@ -223,6 +236,11 @@ function getCLDROverrides() {
       base: 'yue',
       script: 'Hant',
       nativeName: '粵語（繁體）'
+    },
+    'zh-Bopo': {
+      base: 'zh',
+      script: 'Bopo',
+      nativeName: 'ㄓㄨˋ ㄧㄣ ㄈㄨˊ ㄏㄠˋ​'
     },
     'zh-Latn-pinyin': {
       base: 'zh',
