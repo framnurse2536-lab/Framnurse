@@ -49,6 +49,9 @@ _Breaking developer changes, which may affect downstream projects or sites that 
 #### :white_check_mark: Validation
 * Treat most aerialways as part of the routable network when checking other ways' connectivity ([#9406])
 * Only consider well known tags containing URLs during website validation ([#12178], thanks [@bhavyaKhatri2703])
+* Show the proposed change of the fix for invalid URL validation warnings ([#12182])
+* Do not suggest to fix invalid URLs without a TLD ([#12182])
+* Suggest to remove full URLs from `wikimedia_commons` tag ([#12182])
 #### :bug: Bugfixes
 * Fix title of preset search results not updating correctly ([#12050], thanks [@bhavyaKhatri2703])
 * Prevent duplicate nodes from being created while using spacebar key to draw a way ([#12051])
@@ -90,6 +93,7 @@ _Breaking developer changes, which may affect downstream projects or sites that 
 [#12139]: https://github.com/openstreetmap/iD/pull/12139
 [#12169]: https://github.com/openstreetmap/iD/issues/12169
 [#12178]: https://github.com/openstreetmap/iD/pull/12178
+[#12182]: https://github.com/openstreetmap/iD/pull/12182
 
 
 # 2.39.6
@@ -232,6 +236,7 @@ _Breaking developer changes, which may affect downstream projects or sites that 
 * Don't error on features with a sole `note` tag ([#11522])
 * Warn when two features cross each other on same `layer`, regardless of `bridge` / `tunnel` tags ([#10999], thanks [@homersimpsons])
 * Add `railway=crossing` tag when connecting two railways using the validation fix ([#9226], thanks [@paulklie])
+* Enable validation of invalid URLs in tags like `website` ([#6831], [#11499], thanks [@hlfan])
 #### :bug: Bugfixes
 * Fix typo: `parking:left:capacity` duplicated in osmSummableTags, missing `parking:right:capacity` ([#11819], thanks [@JaiswalShivang])
 * Fix some gpx/geojson properties not visible, such as numbers or complex data structures ([#11636], thanks [@k-yle])
@@ -267,12 +272,14 @@ _Breaking developer changes, which may affect downstream projects or sites that 
 * Ensure the recent presets list is always full by filtering for location before limiting the count. ([#11405], thanks [@Razen04])
 
 
+[#6831]: https://github.com/openstreetmap/iD/issues/6831
 [#8464]: https://github.com/openstreetmap/iD/issues/8464
 [#9226]: https://github.com/openstreetmap/iD/pull/9226
 [#9401]: https://github.com/openstreetmap/iD/issues/9401
 [#10935]: https://github.com/openstreetmap/iD/issues/10935
 [#10999]: https://github.com/openstreetmap/iD/pull/10999
 [#11327]: https://github.com/openstreetmap/iD/pull/11327
+[#11499]: https://github.com/openstreetmap/iD/pull/11499
 [#11522]: https://github.com/openstreetmap/iD/issues/11522
 [#11533]: https://github.com/openstreetmap/iD/pull/11533
 [#11589]: https://github.com/openstreetmap/iD/pull/11589
