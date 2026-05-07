@@ -5,6 +5,7 @@ import {
 import { t } from '../core/localizer';
 import { services } from '../services';
 import { svgIcon } from '../svg/icon';
+import { uiCmd } from './cmd';
 
 
 // Pass `what` object of the form:
@@ -91,6 +92,20 @@ export function uiTagReference(what) {
               .call(svgIcon('#iD-icon-out-link', 'inline'))
               .append('span')
               .call(t.append(docs.wiki.text));
+        }
+
+        if (what.key === 'direction') {
+            _body
+                .append('div')
+                .attr('class', 'tag-reference-separator');
+
+            _body
+                .append('p')
+                .attr('class', 'tag-reference-direction-help')
+                .call(t.append('inspector.direction_dial_help', {
+                    shift: uiCmd.display('⇧'),
+                    command: uiCmd.display('⌘')
+                }));
         }
 
         // Add link to info about "good changeset comments" - #2923
