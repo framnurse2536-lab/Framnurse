@@ -6,16 +6,17 @@ import { utilGetAllNodes, utilTotalExtent } from '../util/util';
 
 export function operationRotate(context, selectedIDs) {
     var multi = (selectedIDs.length === 1 ? 'single' : 'multiple');
-    var nodes = utilGetAllNodes(selectedIDs, context.graph());
+    var graph = context.graph();
+    var nodes = utilGetAllNodes(selectedIDs, graph);
     var coords = nodes.map(function(n) { return n.loc; });
-    var extent = utilTotalExtent(selectedIDs, context.graph());
+    var extent = utilTotalExtent(selectedIDs, graph);
 
     function isPointDirectionRotate() {
         if (selectedIDs.length !== 1) return false;
 
-        var entity = context.entity(selectedIDs[0]);
+        var entity = graph.hasEntity(selectedIDs[0]);
         if (!entity || entity.type !== 'node') return false;
-        if (context.graph().geometry(entity.id) !== 'point') return false;
+        if (graph.geometry(entity.id) !== 'point') return false;
 
         var direction = Number(entity.tags.direction);
         return isFinite(direction);
@@ -62,7 +63,7 @@ export function operationRotate(context, selectedIDs) {
 
         function incompleteRelation(id) {
             var entity = context.entity(id);
-            return entity.type === 'relation' && !entity.isComplete(context.graph());
+            return entity.type === 'relation' && !entity.isComplete(graph);
         }
     };
 

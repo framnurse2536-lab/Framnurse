@@ -1,3 +1,6 @@
+import { utilNormalizeAzimuthDegrees } from '../util/direction_degrees';
+
+
 export function actionRotatePointDirection(entityID, deltaDegrees) {
     return function(graph) {
         var entity = graph.hasEntity(entityID);
@@ -6,9 +9,7 @@ export function actionRotatePointDirection(entityID, deltaDegrees) {
         var direction = Number(entity.tags.direction);
         if (!isFinite(direction)) return graph;
 
-        var next = (direction + deltaDegrees) % 360;
-        if (next < 0) next += 360;
-        if (Object.is(next, -0)) next = 0;
+        var next = utilNormalizeAzimuthDegrees(direction + deltaDegrees);
 
         // Keep precision stable while dragging.
         next = Math.round(next * 1000000) / 1000000;

@@ -60,12 +60,7 @@ export function modeRotate(context, entityIDs) {
 
 
     function doRotate(d3_event) {
-        var fn;
-        if (context.graph() !== _prevGraph) {
-            fn = context.perform;
-        } else {
-            fn = context.replace;
-        }
+        var fn = (context.graph() !== _prevGraph) ? context.perform : context.replace;
 
         // projection changed, recalculate _pivot
         var projection = context.projection;
@@ -101,20 +96,19 @@ export function modeRotate(context, entityIDs) {
     }
 
     function getPivot(points) {
-        var _pivot;
         if (points.length === 1) {
-            _pivot = points[0];
-        } else if (points.length === 2) {
-            _pivot = geoVecInterp(points[0], points[1], 0.5);
-        } else {
-            var polygonHull = d3_polygonHull(points);
-            if (polygonHull.length === 2) {
-                _pivot = geoVecInterp(points[0], points[1], 0.5);
-            } else {
-                _pivot = d3_polygonCentroid(d3_polygonHull(points));
-            }
+            return points[0];
         }
-        return _pivot;
+        if (points.length === 2) {
+            return geoVecInterp(points[0], points[1], 0.5);
+        }
+
+        var polygonHull = d3_polygonHull(points);
+        if (!polygonHull || polygonHull.length <= 2) {
+            return geoVecInterp(points[0], points[1], 0.5);
+        }
+
+        return d3_polygonCentroid(polygonHull);
     }
 
 
