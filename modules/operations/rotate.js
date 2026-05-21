@@ -10,6 +10,17 @@ export function operationRotate(context, selectedIDs) {
     var coords = nodes.map(function(n) { return n.loc; });
     var extent = utilTotalExtent(selectedIDs, context.graph());
 
+    function isPointDirectionRotate() {
+        if (selectedIDs.length !== 1) return false;
+
+        var entity = context.entity(selectedIDs[0]);
+        if (!entity || entity.type !== 'node') return false;
+        if (context.graph().geometry(entity.id) !== 'point') return false;
+
+        var direction = Number(entity.tags.direction);
+        return isFinite(direction);
+    }
+
 
     var operation = function() {
         context.enter(modeRotate(context, selectedIDs));
@@ -17,7 +28,7 @@ export function operationRotate(context, selectedIDs) {
 
 
     operation.available = function() {
-        return nodes.length >= 2;
+        return nodes.length >= 2 || isPointDirectionRotate();
     };
 
 
