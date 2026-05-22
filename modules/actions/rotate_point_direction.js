@@ -11,8 +11,8 @@ export function actionRotatePointDirection(entityID, deltaDegrees) {
 
         var next = utilNormalizeAzimuthDegrees(direction + deltaDegrees);
 
-        // Keep precision stable while dragging.
-        next = Math.round(next * 1000000) / 1000000;
+        // Keep values aligned with iD direction tagging (whole degrees).
+        next = Math.round(next);
         var nextDirection = next.toString();
         if (nextDirection === entity.tags.direction) return graph;
 

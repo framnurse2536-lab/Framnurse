@@ -19,4 +19,11 @@ describe('iD.actionRotatePointDirection', function () {
 
         expect(graph.entity(node.id).tags.direction).to.eql('forward');
     });
+
+    it('rounds rotated direction to whole degrees', function () {
+        var node = new iD.osmNode({ tags: { direction: '10' } });
+        var graph = iD.actionRotatePointDirection(node.id, 0.123456)(new iD.coreGraph([node]));
+
+        expect(graph.entity(node.id).tags.direction).to.eql('10');
+    });
 });
