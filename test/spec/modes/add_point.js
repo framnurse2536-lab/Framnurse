@@ -18,7 +18,7 @@ describe.skip('iD.modeAddPoint', function() {
         it('adds a point', function() {
             happen.mousedown(context.surface().node(), {});
             happen.mouseup(window, {});
-            expect(context.history().changes().created).to.have.length(1);
+            expect(context.history().changes().created).toHaveLength(1);
             context.mode().exit();
             d3.select('window').on('click.draw-block', null);
         });
@@ -26,8 +26,8 @@ describe.skip('iD.modeAddPoint', function() {
         it('selects an existing point rather than adding a new one', function() {
             happen.mousedown(context.surface().node(), {});
             happen.mouseup(window, {});
-            expect(context.mode().id).to.equal('select');
-            expect(context.mode().selectedIDs()).to.eql([context.history().changes().created[0].id]);
+            expect(context.mode().id).toEqual('select');
+            expect(context.mode().selectedIDs()).toEqual([context.history().changes().created[0].id]);
             context.mode().exit();
         });
     });
@@ -36,7 +36,7 @@ describe.skip('iD.modeAddPoint', function() {
     //     it.skip('exits to browse mode', function(done) {
     //         happen.keydown(document, {keyCode: 27});
     //         window.setTimeout(function() {
-    //             expect(context.mode().id).to.equal('browse');
+    //             expect(context.mode().id).toEqual('browse');
     //             done();
     //         }, 200);
     //     });
