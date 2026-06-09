@@ -1,0 +1,39 @@
+
+✨ .oxlintrc.json created with 136 rules.
+
+   Skipped 25 rules:
+     - 2 Nursery
+       - no-undef
+       - no-useless-assignment
+     - 2 Not Implemented
+       - no-unreachable-loop
+       - require-atomic-updates
+     - 21 Unsupported
+       - no-dupe-args: Superseded by strict mode.
+       - no-octal: Superseded by strict mode.
+       - arrow-spacing: Deprecated stylistic rule, can be used via the stylistic eslint plugin as a JS Plugin if necessary.
+       - block-spacing: Deprecated stylistic rule, can be used via the stylistic eslint plugin as a JS Plugin if necessary.
+       - brace-style: Deprecated stylistic rule, can be used via the stylistic eslint plugin as a JS Plugin if necessary.
+       - dot-notation: Use `typescript/dot-notation` instead, which we support as a type-aware rule.
+       - func-call-spacing: Deprecated stylistic rule, can be used via the stylistic eslint plugin as a JS Plugin if necessary.
+       - keyword-spacing: Deprecated stylistic rule, can be used via the stylistic eslint plugin as a JS Plugin if necessary.
+       - linebreak-style: Deprecated stylistic rule, can be used via the stylistic eslint plugin as a JS Plugin if necessary.
+       - no-catch-shadow: Replaced by `eslint/no-shadow`.
+       - no-floating-decimal: Deprecated stylistic rule, can be used via the stylistic eslint plugin as a JS Plugin if necessary.
+       - no-octal-escape: Superseded by strict mode.
+       - no-process-env: Deprecated, replaced by `node/no-process-env`, which we already support.
+       - no-return-await: Deprecated, not recommended anymore by ESLint.
+       - no-trailing-spaces: Deprecated stylistic rule, can be used via the stylistic eslint plugin as a JS Plugin if necessary.
+       - no-undef-init: #6456, `unicorn/no-useless-undefined` covers this case.
+       - no-whitespace-before-property: Deprecated stylistic rule, can be used via the stylistic eslint plugin as a JS Plugin if necessary.
+       - quotes: Deprecated stylistic rule, can be used via the stylistic eslint plugin as a JS Plugin if necessary.
+       - semi: Deprecated stylistic rule, can be used via the stylistic eslint plugin as a JS Plugin if necessary.
+       - semi-spacing: Deprecated stylistic rule, can be used via the stylistic eslint plugin as a JS Plugin if necessary.
+       - space-unary-ops: Deprecated stylistic rule, can be used via the stylistic eslint plugin as a JS Plugin if necessary.
+
+👉 Re-run with flags to include more:
+     npx @oxlint/migrate eslint.config.js.migrate-source.js --with-nursery
+
+🚀 Next:
+     npx oxlint .
+

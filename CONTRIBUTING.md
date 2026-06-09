@@ -248,15 +248,28 @@ We like when people get involved! iD is a busy project, so it helps if you first
 open an issue to ask whether an idea makes sense,
 instead of surprising us with a pull request.
 
-### JavaScript / Typescript
+### JavaScript and TypeScript
 
-New and/or updated code uses modern JavaScript ES6+ syntax, and incrementally more and more TypeScript.
+New code uses ES6+ and incremental TypeScript (`.ts` under `modules/` and `test/` where it fits).
 
-We mostly follow the Airbnb style guide for [Modern ES6 JavaScript](https://github.com/airbnb/javascript). We ask that you follow the convention of using 4 space indent in JavaScript and Typescript files. Always use spaces for indentation, never tabs.
+Style reference: [Airbnb JavaScript (ES6)](https://github.com/airbnb/javascript) and [legacy ES5 guide](https://github.com/airbnb/javascript/tree/es5-deprecated/es5). **Indentation:** 4 spaces, never tabs on TypeScript (Oxfmt).
 
-JavaScript and Typescript code should pass through [ESLint](http://eslint.org/) (`npm run lint`) with no warnings. In case you do get errors or warnings, you can run `npm run lint:fix` to apply some code style fixes, eslint can perform.
+#### [Oxlint](https://oxc.rs/docs/guide/usage/linter) and [Oxfmt](https://oxc.rs/docs/guide/usage/formatter)
 
-Note that some older parts of the iD code were initially written with [ES5](https://github.com/airbnb/javascript/tree/es5-deprecated/es5) syntax in mind, and for a period also using ES6 with a lightly different coding style guide in mind (particularly only using 2-space indentation instead of 4 spaces). If you come across such a file, and want to make changes to it, please refrain from reformatting the whole file when only modifying a part of the code and instead adhere to the respective file's legacy format. If you're however migrating such a source file fully from JavaScript to Typescript, please use the modern syntax for the updated file.
+| | JavaScript (`.js`, `.mjs`, `.cjs`) | TypeScript (`.ts`) |
+|--|--|--|
+| **Format** | None (same as `develop`; legacy style unchanged) | Oxfmt — `npm run format` / `npm run format:check` |
+| **Lint** | Develop parity (see [`oxlint.config.mjs`](oxlint.config.mjs) overrides) | Same base rules, plus stricter TypeScript rules (`no-var`, `prefer-const`, `typescript-eslint` recommended, …) |
+
+Which rules apply to which extension is defined only in [`oxlint.config.mjs`](oxlint.config.mjs) and [`oxfmt.config.mjs`](oxfmt.config.mjs) (`ignorePatterns` skips JavaScript for the formatter). All npm scripts use the same directory roots: `config/`, `scripts/`, `test/spec/`, `modules/`.
+
+- **`npm run lint`** / **`npm run lint:fix`** — Oxlint on those paths (must pass with **no errors**; warnings do not fail the build).
+- **`npm run lint:ci`** — `format:check` then `lint` (CI, after `npm run test`).
+- **`npm run format`** / **`npm run format:check`** — Oxfmt on those paths (TypeScript files only).
+
+New TypeScript may use modern syntax including arrow functions where it fits; legacy JavaScript stays as-is until migrated.
+
+**Editor:** install the [Oxc VS Code extension](https://marketplace.visualstudio.com/items?itemName=oxc.oxc-vscode). Format-on-save applies to **TypeScript** only (`modificationsIfAvailable` when Git context is available). The extension reads the same config files per file type.
 
 
 ### HTML
