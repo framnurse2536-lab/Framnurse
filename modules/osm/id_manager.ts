@@ -1,4 +1,4 @@
-export type FeatureType = 'node' | 'way' | 'relation';
+import type { FeatureType } from './abstract-entity';
 
 /**
  * All newly created features need an ID, so this singleton
