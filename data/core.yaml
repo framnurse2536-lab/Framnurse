@@ -1536,6 +1536,9 @@ en:
     fix_all:
       title: Fix All
       annotation: Fixed several validation issues.
+    maprules:
+      title: Custom validation rule
+      tip: "Issues raised by a custom validation rule loaded via the `maprules=` URL hash parameter."
     almost_junction:
       title: Almost Junctions
       message: "{feature} is very close but not connected to {feature2}"
@@ -1799,6 +1802,8 @@ en:
         title: Merge these points
       move_points_apart:
         title: Move these points apart
+      maprules_apply_tags:
+        annotation: Applied tags from a custom validation rule.
       move_tags:
         title: Move the tags
         annotation: Moved tags.

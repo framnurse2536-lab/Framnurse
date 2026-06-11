@@ -1,7 +1,6 @@
 import { debounce, throttle } from 'es-toolkit/compat';
 
 import { dispatch as d3_dispatch } from 'd3-dispatch';
-import { json as d3_json } from 'd3-fetch';
 import { select as d3_select } from 'd3-selection';
 
 import packageJSON from '../../package.json';
@@ -590,9 +589,11 @@ export function coreContext() {
     // Set up objects that might need to access properties of `context`. The order
     // might matter if dependents make calls to each other. Be wary of async calls.
     function initializeDependents() {
+      const presetsHash = context.initialHashParams.presets;
+      const presetsHashIsMergeUrl = presetsHash && /^https?:\/\//i.test(presetsHash.trim());
 
-      if (context.initialHashParams.presets) {
-        presetManager.addablePresetIDs(new Set(context.initialHashParams.presets.split(',')));
+      if (presetsHash && !presetsHashIsMergeUrl) {
+        presetManager.addablePresetIDs(new Set(presetsHash.split(',')));
       }
 
       if (context.initialHashParams.locale) {
@@ -621,13 +622,12 @@ export function coreContext() {
       // Migrate history data from localStorage to IndexedDB
       _history.migrateHistoryData();
 
+      if (presetsHashIsMergeUrl) {
+        presetManager.mergePresets(presetsHash);
+      }
+
       if (services.maprules && context.initialHashParams.maprules) {
-        d3_json(context.initialHashParams.maprules)
-          .then(mapcss => {
-            services.maprules.init();
-            mapcss.forEach(mapcssSelector => services.maprules.addRule(mapcssSelector));
-          })
-          .catch(() => { /* ignore */ });
+        services.maprules.loadFromUrl(context.initialHashParams.maprules);
       }
 
       // if the container isn't available, e.g. when testing, don't load the UI

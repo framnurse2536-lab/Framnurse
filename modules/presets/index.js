@@ -1,4 +1,5 @@
 import { dispatch as d3_dispatch } from 'd3-dispatch';
+import { json as d3_json } from 'd3-fetch';
 
 import { prefs } from '../core/preferences';
 import { fileFetcher } from '../core/file_fetcher';
@@ -192,6 +193,41 @@ export function presetIndex() {
     }
 
     return _this;
+  };
+
+  /**
+   * Loads custom preset JSON from a remote location (value of the
+   * `#presets=` hash parameter when it is an `http`/`https` URL) after bundled
+   * presets are loaded, then merges via `merge`. Logs `[presets]` lines to the
+   * console on success or failure.
+   *
+   * @param {string} presetsJsonUrl
+   */
+  _this.mergePresets = function (presetsJsonUrl) {
+    _this.ensureLoaded()
+      .then(function () {
+        return d3_json(presetsJsonUrl);
+      })
+      .then(function (data) {
+        if (!data || typeof data !== 'object' || Array.isArray(data)) {
+          console.warn(  // eslint-disable-line no-console
+            '[presets] expected the JSON at ' + presetsJsonUrl +
+            ' to be an object with `presets`/`fields`/`categories`/`defaults` keys, got ' +
+            (Array.isArray(data) ? 'array' : typeof data) + '. No presets loaded.'
+          );
+          return;
+        }
+        _this.merge(data);
+        console.info(  // eslint-disable-line no-console
+          '[presets] merged custom presets from ' + presetsJsonUrl,
+          data
+        );
+      })
+      .catch(function (err) {
+        console.warn(  // eslint-disable-line no-console
+          '[presets] failed to load presets from ' + presetsJsonUrl + ':', err
+        );
+      });
   };
 
 
