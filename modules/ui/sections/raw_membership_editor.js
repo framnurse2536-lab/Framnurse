@@ -327,7 +327,45 @@ export function uiSectionRawMembershipEditor(context) {
                 });
             });
 
-            result.sort(function(a, b) {
+            const connectedRelationIDs = new Set();
+            const selected = graph.hasEntity(entityID);
+
+            if (selected) {
+                const connectedWays = new Set();
+
+                if (selected.type === 'node') {
+                    graph.parentWays(selected).forEach(way => {
+                        connectedWays.add(way);
+                    });
+                } else if (selected.type === 'way') {
+                    selected.nodes.forEach(nodeID => {
+                        const node = graph.hasEntity(nodeID);
+                        if (node) {
+                            graph.parentWays(node).forEach(way => {
+                                if (way.id !== selected.id) {
+                                    connectedWays.add(way);
+                                }
+                            });
+                        }
+                    });
+                }
+
+                connectedWays.forEach(way => {
+                    graph.parentRelations(way).forEach(relation => {
+                        connectedRelationIDs.add(relation.id);
+                    });
+                });
+            }
+
+            result.sort(function (a, b) {
+                const isRelationAConnectedToSelection = connectedRelationIDs.has(a.relation.id);
+                const isRelationBConnectedToSelection = connectedRelationIDs.has(b.relation.id);
+
+                // if exactly one of the relations is connected to the selected entity,
+                // prioritize the connected relation over the unconnected one
+                if (isRelationAConnectedToSelection && !isRelationBConnectedToSelection) return -1;
+                if (!isRelationAConnectedToSelection && isRelationBConnectedToSelection) return 1;
+
                 return osmRelation.creationOrder(a.relation, b.relation);
             });
 
