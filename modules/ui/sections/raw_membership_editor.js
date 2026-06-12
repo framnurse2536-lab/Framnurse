@@ -16,7 +16,7 @@ import { svgIcon } from '../../svg/icon';
 import { uiCombobox } from '../combobox';
 import { uiSection } from '../section';
 import { uiTooltip } from '../tooltip';
-import { utilArrayGroupBy, utilArrayIntersection } from '../../util/array';
+import { utilArrayGroupBy} from '../../util/array';
 import { utilDisplayName, utilNoAuto, utilHighlightEntities, utilUniqueDomId } from '../../util';
 import { prefs } from '../../core';
 import { idMatch } from '../feature_list';
@@ -29,7 +29,7 @@ export function uiSectionRawMembershipEditor(context) {
             return _entityIDs && _entityIDs.length;
         })
         .label(function() {
-            var parents = getSharedParentRelations();
+            var parents = getAllParentRelations();
             var gt = parents.length > _maxMemberships ? '>' : '';
             var count = gt + parents.slice(0, _maxMemberships).length;
             return t.append('inspector.title_count', { title: t.append('inspector.relations'), count: count });
@@ -52,26 +52,28 @@ export function uiSectionRawMembershipEditor(context) {
     /** @type {Set<string>} relations that were added after this panel was opened */
     const recentlyAdded = new Set();
 
-    function getSharedParentRelations() {
-        var parents = [];
+    function getAllParentRelations() {
+        var relationsMap = new Map();
+
         for (var i = 0; i < _entityIDs.length; i++) {
             var entity = context.graph().hasEntity(_entityIDs[i]);
             if (!entity) continue;
 
-            if (i === 0) {
-                parents = context.graph().parentRelations(entity);
-            } else {
-                parents = utilArrayIntersection(parents, context.graph().parentRelations(entity));
+            var parents = context.graph().parentRelations(entity);
+
+            for (var j = 0; j < parents.length; j++) {
+                var rel = parents[j];
+                relationsMap.set(rel.id, rel);   // ensures unique relations
             }
-            if (!parents.length) break;
         }
-        return parents;
+
+        return Array.from(relationsMap.values());
     }
 
     function getMemberships() {
 
         var memberships = [];
-        var relations = getSharedParentRelations().slice(0, _maxMemberships);
+        var relations = getAllParentRelations().slice(0, _maxMemberships);
 
         var isMultiselect = _entityIDs.length > 1;
 
