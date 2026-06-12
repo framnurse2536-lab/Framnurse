@@ -1503,6 +1503,133 @@ button.preset-reset .label.flash-bg {
     border-radius: 0;
 }
 
+.form-field-has-direction-dial {
+    /* Keep hook class for direction fields; layout is handled in input row. */
+}
+
+.form-field-has-direction-dial .direction-dial-wrap {
+    display: flex;
+    flex-flow: row nowrap;
+    flex: 0 0 auto;
+    width: 32px;
+    height: 31px;
+    border: 1px solid var(--border-color);
+    border-left: 0;
+    border-top-width: 0;
+    border-radius: 0;
+    background: var(--bg-color);
+    justify-content: center;
+    align-items: center;
+    padding: 1px;
+    position: relative;
+    z-index: 2;
+}
+
+.direction-dial {
+    width: 28px;
+    height: 28px;
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    transform: translate(-50%, -50%);
+    overflow: visible;
+    cursor: crosshair;
+    outline: none;
+    transition: width 120ms ease-out, height 120ms ease-out, filter 120ms ease-out;
+}
+
+.direction-dial.dragging {
+    z-index: 3;
+}
+
+.direction-dial.dragging.expanded {
+    filter: drop-shadow(0 8px 16px rgba(0, 0, 0, 0.35));
+}
+
+.direction-dial-ring {
+    fill: none;
+    stroke: transparent;
+    stroke-width: 1;
+    pointer-events: none;
+    vector-effect: non-scaling-stroke;
+}
+
+@media (hover: hover) {
+    .direction-dial:not(.disabled):hover .direction-dial-ring,
+    .direction-dial:not(.disabled).dragging .direction-dial-ring {
+        stroke: var(--border-color);
+    }
+}
+
+.direction-dial:not(.disabled):focus-visible .direction-dial-ring {
+    stroke: var(--border-color);
+}
+
+.form-field-has-direction-dial .form-field-input-wrap > button:last-of-type {
+    border-bottom-right-radius: 4px;
+}
+
+.form-field-has-direction-dial .form-field-input-wrap > .form-field-button {
+    padding: 0;
+}
+
+.direction-dial-inner {
+    fill: var(--bg-color);
+}
+
+.direction-dial-center-dot {
+    fill: var(--text-color);
+    fill-opacity: 0.5;
+}
+
+@media (hover: hover) {
+    .direction-dial:not(.disabled):hover .direction-dial-center-dot,
+    .direction-dial:not(.disabled).dragging .direction-dial-center-dot {
+        fill-opacity: 1;
+    }
+}
+
+.direction-dial:not(.disabled):focus .direction-dial-center-dot,
+.direction-dial:not(.disabled):focus-visible .direction-dial-center-dot {
+    fill-opacity: 1;
+}
+
+.direction-dial-line {
+    stroke: var(--text-color);
+    stroke-opacity: 0.5;
+    stroke-width: 2;
+    stroke-linecap: round;
+    vector-effect: non-scaling-stroke;
+}
+
+@media (hover: hover) {
+    .direction-dial:not(.disabled):hover .direction-dial-line,
+    .direction-dial:not(.disabled).dragging .direction-dial-line {
+        stroke-opacity: 1;
+    }
+}
+
+.direction-dial:not(.disabled):focus .direction-dial-line,
+.direction-dial:not(.disabled):focus-visible .direction-dial-line {
+    stroke-opacity: 1;
+}
+
+.direction-dial-line.hidden {
+    display: none;
+}
+
+.direction-dial-tick {
+    stroke: var(--border-color);
+    stroke-width: 1;
+    pointer-events: none;
+    vector-effect: non-scaling-stroke;
+}
+
+.direction-dial.disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+}
+
 
 .form-field-input-wrap > input,
 .form-field-input-wrap > label,
@@ -2887,6 +3014,13 @@ button.raw-tag-option svg.icon {
 }
 .tag-reference-link {
     display: block;
+}
+.tag-reference-separator {
+    border-top: 1px solid var(--border-color);
+    margin: 8px 0;
+}
+.tag-reference-direction-help {
+    margin: 0;
 }
 .tag-reference-link .icon:first-child {
     margin-left: 0;

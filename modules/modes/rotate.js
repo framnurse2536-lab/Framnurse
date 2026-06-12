@@ -9,6 +9,7 @@ import {
 
 import { t } from '../core/localizer';
 import { actionRotate } from '../actions/rotate';
+import { actionRotatePointDirection } from '../actions/rotate_point_direction';
 import { actionNoop } from '../actions/noop';
 import { behaviorEdit } from '../behavior/edit';
 import { geoVecInterp, geoVecLength } from '../geo/vector';
@@ -52,18 +53,14 @@ export function modeRotate(context, entityIDs) {
     var _prevAngle;
     var _prevTransform;
     var _pivot;
+    var _pointDirectionRotate = false;
 
     // use pointer events on supported platforms; fallback to mouse events
     var _pointerPrefix = 'PointerEvent' in window ? 'pointer' : 'mouse';
 
 
     function doRotate(d3_event) {
-        var fn;
-        if (context.graph() !== _prevGraph) {
-            fn = context.perform;
-        } else {
-            fn = context.replace;
-        }
+        var fn = (context.graph() !== _prevGraph) ? context.perform : context.replace;
 
         // projection changed, recalculate _pivot
         var projection = context.projection;
@@ -86,7 +83,12 @@ export function modeRotate(context, entityIDs) {
         if (typeof _prevAngle === 'undefined') _prevAngle = currAngle;
         var delta = currAngle - _prevAngle;
 
-        fn(actionRotate(entityIDs, _pivot, delta, projection));
+        if (_pointDirectionRotate) {
+            var deltaDegrees = delta * (180 / Math.PI);
+            fn(actionRotatePointDirection(entityIDs[0], deltaDegrees));
+        } else {
+            fn(actionRotate(entityIDs, _pivot, delta, projection));
+        }
 
         _prevTransform = currTransform;
         _prevAngle = currAngle;
@@ -94,20 +96,31 @@ export function modeRotate(context, entityIDs) {
     }
 
     function getPivot(points) {
-        var _pivot;
         if (points.length === 1) {
-            _pivot = points[0];
-        } else if (points.length === 2) {
-            _pivot = geoVecInterp(points[0], points[1], 0.5);
-        } else {
-            var polygonHull = d3_polygonHull(points);
-            if (polygonHull.length === 2) {
-                _pivot = geoVecInterp(points[0], points[1], 0.5);
-            } else {
-                _pivot = d3_polygonCentroid(d3_polygonHull(points));
-            }
+            return points[0];
         }
-        return _pivot;
+        if (points.length === 2) {
+            return geoVecInterp(points[0], points[1], 0.5);
+        }
+
+        var polygonHull = d3_polygonHull(points);
+        if (!polygonHull || polygonHull.length <= 2) {
+            return geoVecInterp(points[0], points[1], 0.5);
+        }
+
+        return d3_polygonCentroid(polygonHull);
+    }
+
+
+    function isPointDirectionRotate(graph) {
+        if (entityIDs.length !== 1) return false;
+
+        var entity = graph.hasEntity(entityIDs[0]);
+        if (!entity || entity.type !== 'node') return false;
+        if (graph.geometry(entity.id) !== 'point') return false;
+
+        var direction = Number(entity.tags.direction);
+        return isFinite(direction);
     }
 
 
@@ -131,6 +144,7 @@ export function modeRotate(context, entityIDs) {
 
     mode.enter = function() {
         _prevGraph = null;
+        _pointDirectionRotate = isPointDirectionRotate(context.graph());
         context.features().forceVisible(entityIDs);
 
         behaviors.forEach(context.install);

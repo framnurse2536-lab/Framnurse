@@ -410,6 +410,7 @@ en:
         multiple: Rotate these features around their center point.
       key: R
       annotation:
+        point: Rotated a point.
         line: Rotated a line.
         area: Rotated an area.
         relation: Rotated a relation.
@@ -732,6 +733,7 @@ en:
     edit_reference: "edit/translate documentation"
     wiki_reference: View documentation
     wiki_en_reference: View documentation in English
+    direction_dial_help: "You can use the dial to change direction. Use {shift} for 5° steps. Use {command} to set a range."
     key_value: "key=value"
     empty: (empty)
     multiple_values: Multiple Values
