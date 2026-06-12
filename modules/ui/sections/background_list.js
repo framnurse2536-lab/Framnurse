@@ -7,6 +7,7 @@ import { t, localizer } from '../../core/localizer';
 import { uiTooltip } from '../tooltip';
 import { svgIcon } from '../../svg/icon';
 import { uiCmd } from '../cmd';
+import { rendererBackgroundSource } from '../../renderer/background_source';
 import { uiSettingsCustomBackground } from '../settings/custom_background';
 import { uiMapInMap } from '../map_in_map';
 import { uiSection } from '../section';
@@ -17,6 +18,45 @@ export function uiSectionBackgroundList(context) {
 
     var _settingsCustomBackground = uiSettingsCustomBackground(context)
         .on('change', customChanged);
+
+
+    function customChanged(settings) {
+        if (!settings) return;
+
+        var template = (settings.template || '').trim();
+        if (!template) return;
+
+        var id = settings.id;
+        if (!id) {
+            var customTemplates = [];
+            try {
+                customTemplates = JSON.parse(prefs('background-custom-templates') || '[]');
+            } catch {
+                customTemplates = [];
+            }
+
+            // New entries are persisted before dispatching change, so resolve the generated id from prefs.
+            for (var i = customTemplates.length - 1; i >= 0; i--) {
+                var entry = customTemplates[i];
+                if (entry && entry.template === template) {
+                    id = entry.id;
+                    break;
+                }
+            }
+        }
+        if (!id) return;
+
+        // Create or update the background source in _imageryIndex
+        var source = rendererBackgroundSource.Custom(id, settings.name || t('background.custom'), template);
+        context.background().addCustomSource(source);
+        source = context.background().findSource(id) || source;
+
+        // Re-render the background list to include the new/updated custom source
+        section.reRender();
+
+        // Select the newly added/edited custom background
+        chooseBackground(source);
+    }
 
     var section = uiSection('background-list', context)
         .label(() => t.append('background.backgrounds'))
@@ -38,6 +78,20 @@ export function uiSectionBackgroundList(context) {
             .attr('dir', 'auto')
             .merge(container);
 
+        var addCustomRow = selection.selectAll('.layer-list-add-custom')
+            .data([0]);
+
+        addCustomRow.enter()
+            .append('div')
+            .attr('class', 'layer-list-add-custom cf')
+            .append('button')
+            .attr('class', 'button fr add-custom-background')
+            .attr('type', 'button')
+            .on('click', function(d3_event) {
+                d3_event.preventDefault();
+                editCustom();
+            })
+            .text('Add custom background');
 
         // add minimap toggle below list
         var bgExtrasListEnter = selection.selectAll('.bg-extras-list')
@@ -211,7 +265,7 @@ export function uiSectionBackgroundList(context) {
                 d3_event.preventDefault();
                 editCustom();
             })
-            .call(svgIcon('#iD-icon-more'));
+            .call(svgIcon('#iD-icon-edit'));
 
         enter.filter(function(d) { return d.best(); })
             .append('div')
@@ -247,33 +301,16 @@ export function uiSectionBackgroundList(context) {
         }
 
         var previousBackground = context.background().baseLayerSource();
-        prefs('background-last-used-toggle', previousBackground.id);
+        if (previousBackground && previousBackground.id) {
+            prefs('background-last-used-toggle', previousBackground.id);
+        }
         prefs('background-last-used', d.id);
         context.background().baseLayerSource(d);
     }
 
-
-    function customChanged(d) {
-        var background = context.background();
-        var customSource = background.findSource('custom');
-        if (!customSource) return;
-
-        if (d && d.template) {
-            customSource.template(d.template);
-            chooseBackground(customSource);
-        } else {
-            customSource.template('');
-            var noneSource = background.findSource('none');
-            if (noneSource) {
-                chooseBackground(noneSource);
-            }
-        }
-    }
-
-
-    function editCustom() {
+    function editCustom(customData) {
         context.container()
-            .call(_settingsCustomBackground);
+            .call(_settingsCustomBackground, customData);
     }
 
 
