@@ -5,6 +5,7 @@ import { presetManager } from '../presets';
 import { geoScaleToZoom } from '../geo';
 import { osmEntity } from '../osm';
 import { svgPassiveVertex, svgPointTransform } from './helpers';
+import { getRadiusInPixels, getRadiusTag } from '../core';
 import { svgTagClasses } from './tag_classes';
 
 export function svgVertices(projection, context) {
@@ -164,6 +165,20 @@ export function svgVertices(projection, context) {
                 var picon = getIcon(d);
                 return picon ? '#' + picon : '';
             });
+
+        // Highlighted vertices with a radius/diameter get a circle
+        const circles = groups
+            .selectAll('.radius')
+            .data(d => context.selectedIDs().includes(d.id) && getRadiusTag(d.tags) ? [d] : [], fastEntityKey);
+
+        circles.exit().remove();
+        circles.enter()
+            .append('circle')
+            .attr('class', 'radius')
+            .merge(circles)
+            .attr('r', node =>
+                Math.max(0, getRadiusInPixels(node, context.projection))
+            );
 
 
         // Vertices with directions get viewfields
