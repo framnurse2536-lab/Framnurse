@@ -147,9 +147,11 @@ Translations are managed using the
 [Transifex](https://app.transifex.com/openstreetmap/id-editor/) platform. Sign up to Transifex via the
 ["Join This Project"](https://app.transifex.com/join/?o=openstreetmap&p=id-editor&t=opensource) link on
 the [iD's project page](https://app.transifex.com/openstreetmap/id-editor/) and
-click **Translate** to start translating. If you try to join via the home page "Sign up" link you won't
-be able to create an account without a "business email". Translations are divided into
-separate resources:
+click **Translate** to start translating. The registration form asks for a "business email" but you may provide
+a regular one. If you try to join via the Transifex home page "Sign up" link you may be unable to create an
+account. After registration your account must be manually approved by the project's maintainers, you are unable to translate until that happens.
+
+Translations are divided into separate resources:
 
 * *core* - contains text for the main interface of iD
 * *presets* - contains the text for labeling feature presets
