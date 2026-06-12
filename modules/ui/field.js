@@ -351,6 +351,9 @@ export function uiField(context, presetField, entityIDs, options) {
                         return prerequisiteTag.values.includes(value);
                     }
                     if (prerequisiteTag.value) {
+                        if (prerequisiteTag.value.startsWith('/') && prerequisiteTag.value.endsWith('/')) {
+                            return new RegExp(prerequisiteTag.value.slice(1, -1)).test(value);
+                        }
                         return prerequisiteTag.value === value;
                     }
                     if (!value) return false;
