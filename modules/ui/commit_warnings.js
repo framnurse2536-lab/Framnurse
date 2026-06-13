@@ -1,3 +1,5 @@
+import { select as d3_select } from 'd3-selection';
+
 import { t } from '../core/localizer';
 import { svgIcon } from '../svg/icon';
 import { uiTooltip } from './tooltip';
@@ -11,6 +13,9 @@ export function uiCommitWarnings(context) {
             .getIssuesBySeverity({ what: 'edited', where: 'all', includeDisabledRules: true });
 
         for (var severity in issuesBySeverity) {
+            // don't show suggestions on the changeset page
+            if (severity === 'suggestion') continue;
+
             var issues = issuesBySeverity[severity];
 
             if (severity !== 'error') {      // exclude 'fixme' and similar - #8603
@@ -32,7 +37,7 @@ export function uiCommitWarnings(context) {
 
             containerEnter
                 .append('h3')
-                .html(severity === 'warning' ? t.html('commit.warnings') : t.html('commit.errors'));
+                .call(t.append(`commit.${severity}s`));
 
             containerEnter
                 .append('ul')
@@ -89,8 +94,9 @@ export function uiCommitWarnings(context) {
                 .merge(items);
 
             items.selectAll('.issue-message')
-                .html(function(d) {
-                    return d.message(context);
+                .text('')
+                .each(function(d) {
+                    return d.message(context)(d3_select(this));
                 });
         }
     }

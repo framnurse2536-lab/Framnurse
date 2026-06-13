@@ -1,7 +1,7 @@
 import { t, localizer } from '../core/localizer';
 import { modeDrawLine } from '../modes/draw_line';
 import { operationDelete } from '../operations/delete';
-import { utilDisplayLabel } from '../util';
+import { utilDisplayLabel } from '../util/utilDisplayLabel';
 import { osmRoutableHighwayTagValues } from '../osm/tags';
 import { validationIssue, validationIssueFix } from '../core/validation';
 import { services } from '../services';
@@ -25,7 +25,7 @@ export function validationDisconnectedWay() {
             message: function(context) {
                 var entity = this.entityIds.length && context.hasEntity(this.entityIds[0]);
                 var label = entity && utilDisplayLabel(entity, context.graph());
-                return t.html('issues.disconnected_way.routable.message', { count: this.entityIds.length, highway: label });
+                return t.append('issues.disconnected_way.routable.message', { count: this.entityIds.length, highway: label });
             },
             reference: showReference,
             entityIds: Array.from(routingIslandWays).map(function(way) { return way.id; }),
@@ -53,13 +53,13 @@ export function validationDisconnectedWay() {
                 }
                 if (!fixes.length) {
                     fixes.push(new validationIssueFix({
-                        title: t.html('issues.fix.connect_feature.title')
+                        title: t.append('issues.fix.connect_feature.title')
                     }));
                 }
 
                 fixes.push(new validationIssueFix({
                     icon: 'iD-operation-delete',
-                    title: t.html('issues.fix.delete_feature.title'),
+                    title: t.append('issues.fix.delete_feature.title'),
                     entityIds: [singleEntity.id],
                     onClick: function(context) {
                         var id = this.issue.entityIds[0];
@@ -71,7 +71,7 @@ export function validationDisconnectedWay() {
                 }));
             } else {
                 fixes.push(new validationIssueFix({
-                    title: t.html('issues.fix.connect_features.title')
+                    title: t.append('issues.fix.connect_features.title')
                 }));
             }
 
@@ -85,7 +85,7 @@ export function validationDisconnectedWay() {
                 .enter()
                 .append('div')
                 .attr('class', 'issue-reference')
-                .html(t.html('issues.disconnected_way.routable.reference'));
+                .call(t.append('issues.disconnected_way.routable.reference'));
         }
 
         function routingIslandForEntity(entity) {
@@ -103,7 +103,10 @@ export function validationDisconnectedWay() {
                 });
             }
 
-            if (entity.type === 'way' && isRoutableWay(entity, true)) {
+            if (entity.type === 'way' &&
+                isRoutableWay(entity, true) &&
+                !shouldSkipRoutableWay(entity)
+            ) {
 
                 routingIsland.add(entity);
                 waysToCheck.push(entity);
@@ -146,7 +149,7 @@ export function validationDisconnectedWay() {
             var osm = services.osm;
             if (osm && !osm.isDataLoaded(vertex.loc)) return true;
 
-            // entrances are considered connected
+            // entrances are considered connected - #3906
             if (vertex.tags.entrance &&
                 vertex.tags.entrance !== 'no') return true;
             if (vertex.tags.amenity === 'parking_entrance') return true;
@@ -161,7 +164,12 @@ export function validationDisconnectedWay() {
         }
 
         function isRoutableWay(way, ignoreInnerWays) {
-            if (isTaggedAsHighway(way) || way.tags.route === 'ferry') return true;
+            if (isTaggedAsHighway(way)) return true;
+            if (way.tags.route === 'ferry') return true;
+            if (way.tags.aerialway && way.tags.aerialway !== 'no' && way.tags.aerialway !== 'goods') {
+                // treat most aerialways as routable for checking connectivity of other ways - #9406
+                return true;
+            }
 
             return graph.parentRelations(way).some(function(parentRelation) {
                 if (parentRelation.tags.type === 'route' &&
@@ -175,6 +183,18 @@ export function validationDisconnectedWay() {
             });
         }
 
+        function shouldSkipRoutableWay(way) {
+            if (way.tags.golf === 'path' || way.tags.golf === 'cartpath') {
+                // skip golf paths #11863
+                return true;
+            }
+            if (way.tags.aerialway) {
+                // aerialways should not be validated by themselves - #9406
+                return true;
+            }
+            return false;
+        }
+
         function makeContinueDrawingFixIfAllowed(textDirection, vertexID, whichEnd) {
             var vertex = graph.hasEntity(vertexID);
             if (!vertex || vertex.tags.noexit === 'yes') return null;
@@ -184,7 +204,7 @@ export function validationDisconnectedWay() {
 
             return new validationIssueFix({
                 icon: 'iD-operation-continue' + (useLeftContinue ? '-left' : ''),
-                title: t.html('issues.fix.continue_from_' + whichEnd + '.title'),
+                title: t.append('issues.fix.continue_from_' + whichEnd + '.title'),
                 entityIds: [vertexID],
                 onClick: function(context) {
                     var wayId = this.issue.entityIds[0];

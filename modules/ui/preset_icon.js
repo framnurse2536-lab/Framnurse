@@ -9,12 +9,6 @@ import { utilFunctor } from '../util';
 export function uiPresetIcon() {
   let _preset;
   let _geometry;
-  let _sizeClass = 'medium';
-
-
-  function isSmall() {
-    return _sizeClass === 'small';
-  }
 
 
   function presetIcon(selection) {
@@ -23,24 +17,22 @@ export function uiPresetIcon() {
 
 
   function getIcon(p, geom) {
-    if (isSmall() && p.isFallback && p.isFallback()) return 'iD-icon-' + p.id;
+    if (p.isFallback && p.isFallback()) return geom === 'vertex' ? '' : 'iD-icon-' + p.id;
     if (p.icon) return p.icon;
     if (geom === 'line') return 'iD-other-line';
-    if (geom === 'vertex') return p.isFallback() ? '' : 'temaki-vertex';
-    if (isSmall() && geom === 'point') return '';
+    if (geom === 'vertex') return 'temaki-vertex';
     return 'maki-marker-stroked';
   }
 
 
   function renderPointBorder(container, drawPoint) {
-
-    let pointBorder = container.selectAll('.preset-icon-point-border')
+    const pointBorder = container.selectAll('.preset-icon-point-border')
       .data(drawPoint ? [0] : []);
 
     pointBorder.exit()
       .remove();
 
-    let pointBorderEnter = pointBorder.enter();
+    const pointBorderEnter = pointBorder.enter();
 
     const w = 40;
     const h = 40;
@@ -54,19 +46,17 @@ export function uiPresetIcon() {
       .append('path')
       .attr('transform', 'translate(11.5, 8)')
       .attr('d', 'M 17,8 C 17,13 11,21 8.5,23.5 C 6,21 0,13 0,8 C 0,4 4,-0.5 8.5,-0.5 C 13,-0.5 17,4 17,8 z');
-
-    pointBorder = pointBorderEnter.merge(pointBorder);
   }
 
 
   function renderCategoryBorder(container, category) {
-    let categoryBorder = container.selectAll('.preset-icon-category-border')
+    const categoryBorder = container.selectAll('.preset-icon-category-border')
       .data(category ? [0] : []);
 
     categoryBorder.exit()
       .remove();
 
-    let categoryBorderEnter = categoryBorder.enter();
+    const categoryBorderEnter = categoryBorder.enter();
 
     const d = 60;
 
@@ -82,23 +72,22 @@ export function uiPresetIcon() {
         .attr('class', 'area')
         .attr('d', 'M9.5,7.5 L25.5,7.5 L28.5,12.5 L49.5,12.5 C51.709139,12.5 53.5,14.290861 53.5,16.5 L53.5,43.5 C53.5,45.709139 51.709139,47.5 49.5,47.5 L10.5,47.5 C8.290861,47.5 6.5,45.709139 6.5,43.5 L6.5,12.5 L9.5,7.5 Z');
 
-    categoryBorder = categoryBorderEnter.merge(categoryBorder);
-
     if (category) {
-      categoryBorder.selectAll('path')
+      categoryBorderEnter.merge(categoryBorder)
+        .selectAll('path')
         .attr('class', `area ${category.id}`);
     }
  }
 
 
   function renderCircleFill(container, drawVertex) {
-    let vertexFill = container.selectAll('.preset-icon-fill-vertex')
+    const vertexFill = container.selectAll('.preset-icon-fill-vertex')
       .data(drawVertex ? [0] : []);
 
     vertexFill.exit()
       .remove();
 
-    let vertexFillEnter = vertexFill.enter();
+    const vertexFillEnter = vertexFill.enter();
 
     const w = 60;
     const h = 60;
@@ -114,8 +103,6 @@ export function uiPresetIcon() {
       .attr('cx', w / 2)
       .attr('cy', h / 2)
       .attr('r', d / 2);
-
-    vertexFill = vertexFillEnter.merge(vertexFill);
   }
 
 
@@ -129,7 +116,7 @@ export function uiPresetIcon() {
 
     let fillEnter = fill.enter();
 
-    const d = isSmall() ? 40 : 60;
+    const d = 60;
     const w = d;
     const h = d;
     const l = d * 2/3;
@@ -160,17 +147,15 @@ export function uiPresetIcon() {
         .attr('r', rVertex);
     });
 
-    if (!isSmall()) {
-      const rMidpoint = 1.25;
-      [[c1, w/2], [c2, w/2], [h/2, c1], [h/2, c2]].forEach(point => {
-        fillEnter
-          .append('circle')
-          .attr('class', 'midpoint')
-          .attr('cx', point[0])
-          .attr('cy', point[1])
-          .attr('r', rMidpoint);
-      });
-    }
+    const rMidpoint = 1.25;
+    [[c1, w/2], [c2, w/2], [h/2, c1], [h/2, c2]].forEach(point => {
+      fillEnter
+        .append('circle')
+        .attr('class', 'midpoint')
+        .attr('cx', point[0])
+        .attr('cy', point[1])
+        .attr('r', rMidpoint);
+    });
 
     fill = fillEnter.merge(fill);
 
@@ -191,7 +176,7 @@ export function uiPresetIcon() {
 
     let lineEnter = line.enter();
 
-    const d = isSmall() ? 40 : 60;
+    const d = 60;
     // draw the line parametrically
     const w = d;
     const h = d;
@@ -243,7 +228,7 @@ export function uiPresetIcon() {
 
     let routeEnter = route.enter();
 
-    const d = isSmall() ? 40 : 60;
+    const d = 60;
     // draw the route parametrically
     const w = d;
     const h = d;
@@ -307,7 +292,8 @@ export function uiPresetIcon() {
     const isMaki = picon && /^maki-/.test(picon);
     const isTemaki = picon && /^temaki-/.test(picon);
     const isFa = picon && /^fa[srb]-/.test(picon);
-    const isiDIcon = picon && !(isMaki || isTemaki || isFa);
+    const isRöntgen = picon && /^roentgen-/.test(picon);
+    const isiDIcon = picon && !(isMaki || isTemaki || isFa || isRöntgen);
 
     let icon = container.selectAll('.preset-icon')
       .data(picon ? [0] : []);
@@ -330,13 +316,8 @@ export function uiPresetIcon() {
     icon.selectAll('svg')
       .attr('class', 'icon ' + picon + ' ' + (!isiDIcon && geom !== 'line'  ? '' : tagClasses));
 
-    var suffix = '';
-    if (isMaki) {
-      suffix = isSmall() && geom === 'point' ? '-11' : '-15';
-    }
-
     icon.selectAll('use')
-      .attr('href', '#' + picon + suffix);
+      .attr('href', '#' + picon);
   }
 
 
@@ -366,6 +347,7 @@ export function uiPresetIcon() {
   const routeSegments = {
     bicycle: ['highway/cycleway', 'highway/cycleway', 'highway/cycleway'],
     bus: ['highway/unclassified', 'highway/secondary', 'highway/primary'],
+    climbing: ['climbing/route', 'climbing/route', 'climbing/route'],
     trolleybus: ['highway/unclassified', 'highway/secondary', 'highway/primary'],
     detour: ['highway/tertiary', 'highway/residential', 'highway/unclassified'],
     ferry: ['route/ferry', 'route/ferry', 'route/ferry'],
@@ -382,6 +364,7 @@ export function uiPresetIcon() {
     subway: ['railway/subway', 'railway/subway', 'railway/subway'],
     train: ['railway/rail', 'railway/rail', 'railway/rail'],
     tram: ['railway/tram', 'railway/tram', 'railway/tram'],
+    railway: ['railway/rail', 'railway/rail', 'railway/rail'],
     waterway: ['waterway/stream', 'waterway/stream', 'waterway/stream']
   };
 
@@ -396,12 +379,12 @@ export function uiPresetIcon() {
     }
 
     const showThirdPartyIcons = prefs('preferences.privacy.thirdpartyicons') || 'true';
-    const isFallback = isSmall() && p.isFallback && p.isFallback();
+    const isFallback = p.isFallback && p.isFallback();
     const imageURL = (showThirdPartyIcons === 'true') && p.imageURL;
     const picon = getIcon(p, geom);
     const isCategory = !p.setTags;
-    const drawPoint = picon && geom === 'point' && isSmall() && !isFallback;
-    const drawVertex = picon !== null && geom === 'vertex' && (!isSmall() || !isFallback);
+    const drawPoint = false;
+    const drawVertex = picon !== null && geom === 'vertex';
     const drawLine = picon && geom === 'line' && !isFallback && !isCategory;
     const drawArea = picon && geom === 'area' && !isFallback && !isCategory;
     const drawRoute = picon && geom === 'route';
@@ -422,7 +405,7 @@ export function uiPresetIcon() {
 
     container = container.enter()
       .append('div')
-      .attr('class', `preset-icon-container ${_sizeClass}`)
+      .attr('class', 'preset-icon-container')
       .merge(container);
 
     container
@@ -450,13 +433,6 @@ export function uiPresetIcon() {
   presetIcon.geometry = function(val) {
     if (!arguments.length) return _geometry;
     _geometry = utilFunctor(val);
-    return presetIcon;
-  };
-
-
-  presetIcon.sizeClass = function(val) {
-    if (!arguments.length) return _sizeClass;
-    _sizeClass = val;
     return presetIcon;
   };
 

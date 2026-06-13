@@ -402,7 +402,7 @@ describe('iD.actionJoin', function () {
         expect(graph.entity('-').tags).to.eql({'lanes:backward': 2});
     });
 
-    it('prefers to keep existing ways', function () {
+    it('keeps the way already in the database', function () {
         // a --> b ==> c ++> d
         // --- is new, === is existing, +++ is new
         // Expected result:
@@ -447,6 +447,60 @@ describe('iD.actionJoin', function () {
         expect(graph.hasEntity('w-1')).to.be.undefined;
     });
 
+    it('keeps the oldest id - oldest first', function () {
+        var graph = iD.coreGraph([
+            iD.osmNode({id: 'a', loc: [0,0]}),
+            iD.osmNode({id: 'b', loc: [2,0]}),
+            iD.osmNode({id: 'c', loc: [4,0]}),
+            iD.osmNode({id: 'd', loc: [6,0]}),
+            iD.osmWay({id: 'w1', nodes: ['a', 'b']}),
+            iD.osmWay({id: 'w2', nodes: ['b', 'c']}),
+            iD.osmWay({id: 'w3', nodes: ['c', 'd']})
+        ]);
+
+        graph = iD.actionJoin(['w1', 'w2', 'w3'])(graph);
+
+        expect(graph.entity('w1').nodes).to.eql(['a', 'b', 'c', 'd']);
+        expect(graph.hasEntity('w2')).to.be.undefined;
+        expect(graph.hasEntity('w3')).to.be.undefined;
+    });
+
+    it('keeps the oldest id - oldest last', function () {
+        var graph = iD.coreGraph([
+            iD.osmNode({id: 'a', loc: [0,0]}),
+            iD.osmNode({id: 'b', loc: [2,0]}),
+            iD.osmNode({id: 'c', loc: [4,0]}),
+            iD.osmNode({id: 'd', loc: [6,0]}),
+            iD.osmWay({id: 'w3', nodes: ['a', 'b']}),
+            iD.osmWay({id: 'w2', nodes: ['b', 'c']}),
+            iD.osmWay({id: 'w1', nodes: ['c', 'd']})
+        ]);
+
+        graph = iD.actionJoin(['w3', 'w2', 'w1'])(graph);
+
+        expect(graph.entity('w1').nodes).to.eql(['a', 'b', 'c', 'd']);
+        expect(graph.hasEntity('w2')).to.be.undefined;
+        expect(graph.hasEntity('w3')).to.be.undefined;
+    });
+
+    it('keeps the oldest id - oldest middle', function () {
+        var graph = iD.coreGraph([
+            iD.osmNode({id: 'a', loc: [0,0]}),
+            iD.osmNode({id: 'b', loc: [2,0]}),
+            iD.osmNode({id: 'c', loc: [4,0]}),
+            iD.osmNode({id: 'd', loc: [6,0]}),
+            iD.osmWay({id: 'w2', nodes: ['a', 'b']}),
+            iD.osmWay({id: 'w1', nodes: ['b', 'c']}),
+            iD.osmWay({id: 'w3', nodes: ['c', 'd']})
+        ]);
+
+        graph = iD.actionJoin(['w2', 'w1', 'w3'])(graph);
+
+        expect(graph.entity('w1').nodes).to.eql(['a', 'b', 'c', 'd']);
+        expect(graph.hasEntity('w2')).to.be.undefined;
+        expect(graph.hasEntity('w3')).to.be.undefined;
+    });
+
     it('merges tags', function () {
         var graph = iD.coreGraph([
             iD.osmNode({id: 'a', loc: [0,0]}),
@@ -489,7 +543,7 @@ describe('iD.actionJoin', function () {
         //            v v v
         //
         //  Expected result:
-        // a =====> b =====> c
+        // a -----> b -----> c
         //   v v v    v v v
         //
         var graph = iD.coreGraph([
@@ -500,8 +554,8 @@ describe('iD.actionJoin', function () {
             iD.osmWay({id: '=', nodes: ['b', 'c'], tags: { natural: 'cliff' }})
         ]);
         graph = iD.actionJoin(['-', '='])(graph);
-        expect(graph.entity('=').nodes).to.eql(['a', 'b', 'c']);
-        expect(graph.entity('=').tags).to.eql({ natural: 'cliff' });
+        expect(graph.entity('-').nodes).to.eql(['a', 'b', 'c']);
+        expect(graph.entity('-').tags).to.eql({ natural: 'cliff' });
     });
 
     it('preserves sidedness of start segment, contra-directional lines', function () {
@@ -529,7 +583,7 @@ describe('iD.actionJoin', function () {
         //             v v v
         //
         //  Expected result:
-        // a <===== b <===== c
+        // a <----- b <----- c
         //    v v v    v v v
         //
         var graph = iD.coreGraph([
@@ -540,8 +594,54 @@ describe('iD.actionJoin', function () {
             iD.osmWay({id: '=', nodes: ['c', 'b'], tags: { natural: 'cliff' }})
         ]);
         graph = iD.actionJoin(['-', '='])(graph);
-        expect(graph.entity('=').nodes).to.eql(['c', 'b', 'a']);
-        expect(graph.entity('=').tags).to.eql({ natural: 'cliff' });
+        expect(graph.entity('-').nodes).to.eql(['c', 'b', 'a']);
+        expect(graph.entity('-').tags).to.eql({ natural: 'cliff' });
+    });
+
+    it('merges the number of steps', function () {
+        let graph = iD.coreGraph([
+            iD.osmNode({ id: 'a', loc: [0, 0] }),
+            iD.osmNode({ id: 'b', loc: [1, 0] }),
+            iD.osmNode({ id: 'c', loc: [4, 0] }),
+            iD.osmWay({ id: '-', nodes: ['a', 'b'], tags: { highway: 'steps', step_count: '12' } }),
+            iD.osmWay({ id: '=', nodes: ['b', 'c'], tags: { highway: 'steps', step_count: '30' } })
+        ]);
+        graph = iD.actionJoin(['-', '='])(graph);
+        // step count should be merged
+        expect(graph.entity('-').tags.step_count).to.equal('42');
+    });
+
+    it('returns conflicting_tags when the first way has a non-numeric summable tag', function () {
+        var graph = iD.coreGraph([
+            iD.osmNode({ id: 'a', loc: [0, 0] }),
+            iD.osmNode({ id: 'b', loc: [1, 0] }),
+            iD.osmNode({ id: 'c', loc: [4, 0] }),
+            iD.osmWay({ id: '-', nodes: ['a', 'b'], tags: { highway: 'steps', step_count: 'many' } }),
+            iD.osmWay({ id: '=', nodes: ['b', 'c'], tags: { highway: 'steps', step_count: '10' } })
+        ]);
+        expect(iD.actionJoin(['-', '=']).disabled(graph)).to.equal('conflicting_tags');
+    });
+
+    it('returns conflicting_tags when the second way has a non-numeric summable tag', function () {
+        var graph = iD.coreGraph([
+            iD.osmNode({ id: 'a', loc: [0, 0] }),
+            iD.osmNode({ id: 'b', loc: [1, 0] }),
+            iD.osmNode({ id: 'c', loc: [4, 0] }),
+            iD.osmWay({ id: '-', nodes: ['a', 'b'], tags: { highway: 'steps', step_count: '10' } }),
+            iD.osmWay({ id: '=', nodes: ['b', 'c'], tags: { highway: 'steps', step_count: 'bbb' } })
+        ]);
+        expect(iD.actionJoin(['-', '=']).disabled(graph)).to.equal('conflicting_tags');
+    });
+
+    it('returns conflicting_tags when both ways have non-numeric summable tags', function () {
+        var graph = iD.coreGraph([
+            iD.osmNode({ id: 'a', loc: [0, 0] }),
+            iD.osmNode({ id: 'b', loc: [1, 0] }),
+            iD.osmNode({ id: 'c', loc: [4, 0] }),
+            iD.osmWay({ id: '-', nodes: ['a', 'b'], tags: { highway: 'steps', step_count: 'many' } }),
+            iD.osmWay({ id: '=', nodes: ['b', 'c'], tags: { highway: 'steps', step_count: 'lots' } })
+        ]);
+        expect(iD.actionJoin(['-', '=']).disabled(graph)).to.equal('conflicting_tags');
     });
 
 
@@ -643,6 +743,39 @@ describe('iD.actionJoin', function () {
         expect(graph.entity('-').tags).to.eql({ man_made: 'pier', area: 'yes' });
         expect(graph.hasEntity('=')).to.be.undefined;
         expect(graph.hasEntity('m')).to.be.undefined;
+    });
+
+    it('transfers memberships of collapsed single-member multipolygon onto resulting basic area', function () {
+        // Situation: same as above, but the multipolygon relation was also
+        // a member of a site relation. #9064
+        let graph = iD.coreGraph([
+            iD.osmNode({id: 'a', loc: [0,0]}),
+            iD.osmNode({id: 'b', loc: [0,2]}),
+            iD.osmNode({id: 'c', loc: [2,2]}),
+            iD.osmNode({id: 'd', loc: [2,0]}),
+            iD.osmWay({id: '-', nodes: ['a', 'b', 'c', 'd']}),
+            iD.osmWay({id: '=', nodes: ['d', 'a']}),
+            iD.osmRelation({id: 'm', members: [
+                {id: '-', role: 'outer', type: 'way'},
+                {id: '=', role: 'outer', type: 'way'}
+            ], tags: {
+                type: 'multipolygon',
+                man_made: 'pier'
+            }}),
+            iD.osmRelation({id: 's', members: [
+                {id: 'm', role: 'main', type: 'relation'}
+            ], tags: {
+                type: 'site'
+            }})
+        ]);
+
+        graph = iD.actionJoin(['-', '='])(graph);
+
+        expect(graph.hasEntity('s')).to.not.be.undefined;
+        expect(graph.entity('s').members.length).to.eql(1);
+        expect(graph.entity('s').members[0]).to.eql(
+            {id: '-', role: 'main', type: 'way'}
+        );
     });
 
     it('does not collapse resultant single-member multipolygon into basic area when tags conflict', function () {

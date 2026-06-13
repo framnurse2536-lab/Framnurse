@@ -29,7 +29,8 @@ export function uiIssuesInfo(context) {
         var liveIssues = context.validator().getIssues({
             what: prefs('validate-what') || 'edited',
             where: prefs('validate-where') || 'all'
-        });
+        }).filter(issue => issue.severity !== 'suggestion');
+
         if (liveIssues.length) {
             warningsItem.count = liveIssues.length;
             shownItems.push(warningsItem);
@@ -62,7 +63,7 @@ export function uiIssuesInfo(context) {
 
                 var tooltipBehavior = uiTooltip()
                     .placement('top')
-                    .title(t.html(d.descriptionID));
+                    .title(() => t.append(d.descriptionID));
 
                 chipSelection
                     .call(tooltipBehavior)
@@ -83,7 +84,7 @@ export function uiIssuesInfo(context) {
 
         enter.merge(chips)
             .selectAll('span.count')
-            .html(function(d) {
+            .text(function(d) {
                 return d.count.toString();
             });
     }

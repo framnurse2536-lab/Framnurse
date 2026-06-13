@@ -11,11 +11,13 @@ import { actionMoveMember } from '../../actions/move_member';
 import { modeBrowse } from '../../modes/browse';
 import { modeSelect } from '../../modes/select';
 import { osmEntity } from '../../osm';
+import { getRelationColor } from '../../osm/tags';
 import { svgIcon } from '../../svg/icon';
 import { services } from '../../services';
 import { uiCombobox } from '../combobox';
 import { uiSection } from '../section';
 import { utilDisplayName, utilDisplayType, utilHighlightEntities, utilNoAuto, utilUniqueDomId } from '../../util';
+import { prefs } from '../../core';
 
 
 export function uiSectionRawMemberEditor(context) {
@@ -33,7 +35,7 @@ export function uiSectionRawMemberEditor(context) {
 
             var gt = entity.members.length > _maxMembers ? '>' : '';
             var count = gt + entity.members.slice(0, _maxMembers).length;
-            return t('inspector.title_count', { title: t.html('inspector.members'), count: count });
+            return t.append('inspector.title_count', { title: t.append('inspector.members'), count: count });
         })
         .disclosureContent(renderDisclosureContent);
 
@@ -45,7 +47,7 @@ export function uiSectionRawMemberEditor(context) {
         d3_event.preventDefault();
 
         // display the loading indicator
-        d3_select(this.parentNode).classed('tag-reference-loading', true);
+        d3_select(this).classed('loading', true);
         context.loadEntity(d.id, function() {
             section.reRender();
         });
@@ -190,15 +192,50 @@ export function uiSectionRawMemberEditor(context) {
                     labelLink
                         .append('span')
                         .attr('class', 'member-entity-type')
-                        .html(function(d) {
+                        .text(function(d) {
                             var matched = presetManager.match(d.member, context.graph());
+                            while (matched?.suggestion) {
+                                // if is NSI preset: look for a parent preset
+                                matched = matched.getParentPreset();
+                            }
                             return (matched && matched.name()) || utilDisplayType(d.member.id);
                         });
+
+                    const showThirdPartyIcons = prefs('preferences.privacy.thirdpartyicons') || 'true';
+                    labelLink.each(function(d) {
+                        if (!showThirdPartyIcons) return;
+                        const matched = presetManager.match(d, context.graph());
+                        if (matched.suggestion) {
+                            // if matching an NSI preset: append icon
+                            d3_select(this)
+                                .append('img')
+                                .classed('member-entity-icon', true)
+                                .attr('src', matched.imageURL);
+                        }
+                    });
+
+                    labelLink.each(function(d) {
+                        if (d.type !== 'relation') return;
+                        const relColors = getRelationColor(d.member.tags, '#555');
+                        const hasRef = d.member.tags.ref;
+                        if (relColors.isValid || hasRef) {
+                            const refs = (d.member.tags.ref || '').split(';');
+                            for (const ref of refs) {
+                                d3_select(this)
+                                    .append('span')
+                                    .classed('member-entity-ref-color', true)
+                                    .style('border-color', relColors.color)
+                                    .style('background-color', relColors.color)
+                                    .style('color', relColors.textColor)
+                                    .text(ref);
+                            }
+                        }
+                    });
 
                     labelLink
                         .append('span')
                         .attr('class', 'member-entity-name')
-                        .html(function(d) { return utilDisplayName(d.member); });
+                        .text(function(d) { return utilDisplayName(d.member, { hideRef: true }); });
 
                     label
                         .append('button')
@@ -221,12 +258,12 @@ export function uiSectionRawMemberEditor(context) {
                     labelText
                         .append('span')
                         .attr('class', 'member-entity-type')
-                        .html(t.html('inspector.' + d.type, { id: d.id }));
+                        .call(t.append('inspector.' + d.type, { id: d.id }));
 
                     labelText
                         .append('span')
                         .attr('class', 'member-entity-name')
-                        .html(t.html('inspector.incomplete', { id: d.id }));
+                        .call(t.append('inspector.incomplete', { id: d.id }));
 
                     label
                         .append('button')

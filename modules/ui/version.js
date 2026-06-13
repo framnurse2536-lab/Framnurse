@@ -32,7 +32,7 @@ export function uiVersion(context) {
             .append('a')
             .attr('target', '_blank')
             .attr('href', 'https://github.com/openstreetmap/iD')
-            .html(currVersion);
+            .text(currVersion);
 
         // only show new version indicator to users that have used iD before
         if (isNewVersion && !isNewUser) {
@@ -40,10 +40,10 @@ export function uiVersion(context) {
                 .append('a')
                 .attr('class', 'badge')
                 .attr('target', '_blank')
-                .attr('href', 'https://github.com/openstreetmap/iD/blob/release/CHANGELOG.md#whats-new')
-                .call(svgIcon('#maki-gift-11'))
+                .attr('href', `https://github.com/openstreetmap/iD/releases/tag/v${currVersion}`)
+                .call(svgIcon('#maki-gift'))
                 .call(uiTooltip()
-                    .title(t.html('version.whats_new', { version: currVersion }))
+                    .title(() => t.append('version.whats_new', { version: currVersion }))
                     .placement('top')
                     .scrollContainer(context.container().select('.main-footer-wrap'))
                 );

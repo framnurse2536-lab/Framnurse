@@ -1,6 +1,4 @@
-import {
-    select as d3_select
-} from 'd3-selection';
+import { select as d3_select } from 'd3-selection';
 
 import { prefs } from '../../core/preferences';
 import { t } from '../../core/localizer';
@@ -16,7 +14,7 @@ export function uiSectionValidationRules(context) {
 
     var section = uiSection('issues-rules', context)
         .disclosureContent(renderDisclosureContent)
-        .label(t.html('issues.rules.title'));
+        .label(() => t.append('issues.rules.title'));
 
     var _ruleKeys = context.validator().getRuleKeys()
         .filter(function(key) { return key !== 'maprules'; })
@@ -44,8 +42,9 @@ export function uiSectionValidationRules(context) {
         ruleLinks
             .append('a')
             .attr('class', 'issue-rules-link')
+            .attr('role', 'button')
             .attr('href', '#')
-            .html(t.html('issues.disable_all'))
+            .call(t.append('issues.disable_all'))
             .on('click', function(d3_event) {
                 d3_event.preventDefault();
                 context.validator().disableRules(_ruleKeys);
@@ -54,8 +53,9 @@ export function uiSectionValidationRules(context) {
         ruleLinks
             .append('a')
             .attr('class', 'issue-rules-link')
+            .attr('role', 'button')
             .attr('href', '#')
-            .html(t.html('issues.enable_all'))
+            .call(t.append('issues.enable_all'))
             .on('click', function(d3_event) {
                 d3_event.preventDefault();
                 context.validator().disableRules([]);
@@ -85,7 +85,7 @@ export function uiSectionValidationRules(context) {
         if (name === 'rule') {
             enter
                 .call(uiTooltip()
-                    .title(function(d) { return t.html('issues.' + d + '.tip'); })
+                    .title(function(d) { return t.append('issues.' + d + '.tip'); })
                     .placement('top')
                 );
         }
@@ -101,12 +101,14 @@ export function uiSectionValidationRules(context) {
 
         label
             .append('span')
-            .html(function(d) {
+            .each(function(d) {
                 var params = {};
                 if (d === 'unsquare_way') {
-                    params.val = '<span class="square-degrees"></span>';
+                    params.val = selection => selection
+                        .append('span')
+                        .classed('square-degrees', true);
                 }
-                return t.html('issues.' + d + '.title', params);
+                d3_select(this).call(t.append('issues.' + d + '.title', params));
             });
 
         // Update
@@ -158,7 +160,7 @@ export function uiSectionValidationRules(context) {
     function changeSquare() {
         var input = d3_select(this);
         var degStr = utilGetSetValue(input).trim();
-        var degNum = parseFloat(degStr, 10);
+        var degNum = Number(degStr);
 
         if (!isFinite(degNum)) {
             degNum = DEFAULTSQUARE;

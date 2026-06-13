@@ -7,7 +7,6 @@ import { JXON } from '../../util/jxon';
 import { actionDiscardTags } from '../../actions/discard_tags';
 import { osmChangeset } from '../../osm';
 import { svgIcon } from '../../svg/icon';
-import { utilDetect } from '../../util/detect';
 import { uiSection } from '../section';
 
 import {
@@ -18,8 +17,6 @@ import {
 
 
 export function uiSectionChanges(context) {
-    var detected = utilDetect();
-
     var _discardTags = {};
     fileFetcher.get('discarded')
         .then(function(d) { _discardTags = d; })
@@ -29,7 +26,7 @@ export function uiSectionChanges(context) {
         .label(function() {
             var history = context.history();
             var summary = history.difference().summary();
-            return t('inspector.title_count', { title: t.html('commit.changes'), count: summary.length });
+            return t.append('inspector.title_count', { title: t.append('commit.changes'), count: summary.length });
         })
         .disclosureContent(renderDisclosureContent);
 
@@ -74,12 +71,15 @@ export function uiSectionChanges(context) {
         buttons
             .append('span')
             .attr('class', 'change-type')
-            .html(function(d) { return t.html('commit.' + d.changeType) + ' '; });
+            .each(function(d) {
+                d3_select(this).call(
+                    t.append('commit.' + d.changeType, { suffix: ' ' }));
+                });
 
         buttons
             .append('strong')
             .attr('class', 'entity-type')
-            .html(function(d) {
+            .text(function(d) {
                 var matched = presetManager.match(d.entity, d.graph);
                 return (matched && matched.name()) || utilDisplayType(d.entity.id);
             });
@@ -87,17 +87,14 @@ export function uiSectionChanges(context) {
         buttons
             .append('span')
             .attr('class', 'entity-name')
-            .html(function(d) {
+            .text(function(d) {
                 var name = utilDisplayName(d.entity) || '',
                     string = '';
                 if (name !== '') {
                     string += ':';
                 }
-                return string += ' ' + name;
+                return string + ' ' + name;
             });
-
-        items = itemsEnter
-            .merge(items);
 
 
         // Download changeset link
@@ -116,26 +113,17 @@ export function uiSectionChanges(context) {
             .append('a')
             .attr('class', 'download-changes');
 
-        if (detected.download) {      // All except IE11 and Edge
-            linkEnter                 // download the data as a file
-                .attr('href', window.URL.createObjectURL(blob))
-                .attr('download', fileName);
-
-        } else {                      // IE11 and Edge
-            linkEnter                 // open data uri in a new tab
-                .attr('target', '_blank')
-                .on('click.download', function() {
-                    navigator.msSaveBlob(blob, fileName);
-                });
-        }
+        linkEnter
+            .attr('href', window.URL.createObjectURL(blob))
+            .attr('download', fileName);
 
         linkEnter
             .call(svgIcon('#iD-icon-load', 'inline'))
             .append('span')
-            .html(t.html('commit.download_changes'));
+            .call(t.append('commit.download_changes'));
 
 
-        function mouseover(d) {
+        function mouseover(d3_event, d) {
             if (d.entity) {
                 context.surface().selectAll(
                     utilEntityOrMemberSelector([d.entity.id], context.graph())

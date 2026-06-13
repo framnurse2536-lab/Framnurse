@@ -5,12 +5,13 @@ import { t, localizer } from '../core/localizer';
 import { geoExtent, geoSphericalDistance } from '../geo';
 import { utilQsString, utilStringQs } from '../util';
 import { utilAesDecrypt } from '../util/aes';
-
+import { IntervalTasksQueue } from '../util/IntervalTasksQueue';
+import { localeDateString } from '../util/date';
 
 var isRetina = window.devicePixelRatio && window.devicePixelRatio >= 2;
 
 // listen for DPI change, e.g. when dragging a browser window from a retina to non-retina screen
-window.matchMedia(`
+window.matchMedia?.(`
         (-webkit-min-device-pixel-ratio: 2), /* Safari */
         (min-resolution: 2dppx),             /* standard */
         (min-resolution: 192dpi)             /* fallback */
@@ -19,14 +20,6 @@ window.matchMedia(`
     isRetina = window.devicePixelRatio && window.devicePixelRatio >= 2;
 });
 
-
-function localeDateString(s) {
-    if (!s) return null;
-    var options = { day: 'numeric', month: 'short', year: 'numeric' };
-    var d = new Date(s);
-    if (isNaN(d.getTime())) return null;
-    return d.toLocaleDateString(localizer.localeCode(), options);
-}
 
 function vintageRange(vintage) {
     var s;
@@ -74,13 +67,20 @@ export function rendererBackgroundSource(data) {
 
     source.label = function() {
         var id_safe = source.id.replace(/\./g, '<TX_DOT>');
-        return t.html('imagery.' + id_safe + '.name', { default: _name });
+        return t.append('imagery.' + id_safe + '.name', { default: _name });
+    };
+
+
+    source.hasDescription = function() {
+        var id_safe = source.id.replace(/\./g, '<TX_DOT>');
+        var descriptionText = localizer.tInfo('imagery.' + id_safe + '.description', { default: escape(_description) }).texts.join('');
+        return !!descriptionText;
     };
 
 
     source.description = function() {
         var id_safe = source.id.replace(/\./g, '<TX_DOT>');
-        return t.html('imagery.' + id_safe + '.description', { default: _description });
+        return t.append('imagery.' + id_safe + '.description', { default: _description });
     };
 
 
@@ -111,19 +111,19 @@ export function rendererBackgroundSource(data) {
 
 
     source.url = function(coord) {
-        var result = _template;
+        var result = _template.replace(/#[\s\S]*/u, ''); // strip hash part of URL
         if (result === '') return result;   // source 'none'
 
 
         // Guess a type based on the tokens present in the template
         // (This is for 'custom' source, where we don't know)
-        if (!source.type) {
-            if (/SERVICE=WMS|\{(proj|wkid|bbox)\}/.test(_template)) {
+        if (!source.type || source.id === 'custom') {
+            if (/SERVICE=WMS|\{(proj|wkid|bbox)\}/.test(result)) {
                 source.type = 'wms';
                 source.projection = 'EPSG:3857';  // guess
-            } else if (/\{(x|y)\}/.test(_template)) {
+            } else if (/\{(x|y)\}/.test(result)) {
                 source.type = 'tms';
-            } else if (/\{u\}/.test(_template)) {
+            } else if (/\{u\}/.test(result)) {
                 source.type = 'bing';
             }
         }
@@ -131,15 +131,9 @@ export function rendererBackgroundSource(data) {
 
         if (source.type === 'wms') {
             var tileToProjectedCoords = (function(x, y, z) {
-                //polyfill for IE11, PhantomJS
-                var sinh = Math.sinh || function(x) {
-                    var y = Math.exp(x);
-                    return (y - 1 / y) / 2;
-                };
-
                 var zoomSize = Math.pow(2, z);
                 var lon = x / zoomSize * Math.PI * 2 - Math.PI;
-                var lat = Math.atan(sinh(Math.PI * (1 - 2 * y / zoomSize)));
+                var lat = Math.atan(Math.sinh(Math.PI * (1 - 2 * y / zoomSize)));
 
                 switch (source.projection) {
                     case 'EPSG:4326':
@@ -228,8 +222,9 @@ export function rendererBackgroundSource(data) {
     };
 
 
-    source.validZoom = function(z) {
-        return source.zoomExtent[0] <= z &&
+    source.validZoom = function(z, underzoom) {
+        if (underzoom === undefined) underzoom = 0;
+        return source.zoomExtent[0] - underzoom <= z &&
             (source.overzoom || source.zoomExtent[1] > z);
     };
 
@@ -241,8 +236,7 @@ export function rendererBackgroundSource(data) {
 
     /* hides a source from the list, but leaves it available for use */
     source.isHidden = function() {
-        return source.id === 'DigitalGlobe-Premium-vintage' ||
-            source.id === 'DigitalGlobe-Standard-vintage';
+        return false; // currently there are no hidden layers
     };
 
 
@@ -270,12 +264,10 @@ rendererBackgroundSource.Bing = function(data, dispatch) {
     // https://docs.microsoft.com/en-us/bingmaps/rest-services/directly-accessing-the-bing-maps-tiles
 
     //fallback url template
-    data.template = 'https://ecn.t{switch:0,1,2,3}.tiles.virtualearth.net/tiles/a{u}.jpeg?g=587&n=z';
+    data.template = 'https://ecn.t{switch:0,1,2,3}.tiles.virtualearth.net/tiles/a{u}.jpeg?g=1&pr=odbl&n=z';
 
     var bing = rendererBackgroundSource(data);
-    //var key = 'Arzdiw4nlOJzRwOz__qailc8NiR31Tt51dN2D7cm57NrnceZnCpgOkmJhNpGoppU'; // P2, JOSM, etc
-    var key = 'Ak5oTE46TUbjRp08OFVcGpkARErDobfpuyNKa-W2mQ8wbt1K1KL8p1bIRwWwcF-Q';    // iD
-
+    var key = utilAesDecrypt('5c875730b09c6b422433e807e1ff060b6536c791dbfffcffc4c6b18a1bdba1f14593d151adb50e19e1be1ab19aef813bf135d0f103475e5c724dec94389e45d0');
     /*
     missing tile image strictness param (n=)
     •	n=f -> (Fail) returns a 404
@@ -284,10 +276,12 @@ rendererBackgroundSource.Bing = function(data, dispatch) {
     */
     const strictParam = 'n';
 
-    var url = 'https://dev.virtualearth.net/REST/v1/Imagery/Metadata/Aerial?include=ImageryProviders&uriScheme=https&key=' + key;
+    var url = 'https://dev.virtualearth.net/REST/v1/Imagery/Metadata/AerialOSM?include=ImageryProviders&uriScheme=https&key=' + key;
     var cache = {};
     var inflight = {};
     var providers = [];
+    var taskQueue = new IntervalTasksQueue(250);
+    var metadataLastZoom = -1;
 
     d3_json(url)
         .then(function(json) {
@@ -342,7 +336,7 @@ rendererBackgroundSource.Bing = function(data, dispatch) {
         var tileID = tileCoord.slice(0, 3).join('/');
         var zoom = Math.min(tileCoord[2], 21);
         var centerPoint = center[1] + ',' + center[0];  // lat,lng
-        var url = 'https://dev.virtualearth.net/REST/v1/Imagery/Metadata/Aerial/' + centerPoint +
+        var url = 'https://dev.virtualearth.net/REST/v1/Imagery/BasicMetadata/AerialOSM/' + centerPoint +
                 '?zl=' + zoom + '&key=' + key;
 
         if (inflight[tileID]) return;
@@ -355,26 +349,34 @@ rendererBackgroundSource.Bing = function(data, dispatch) {
         }
 
         inflight[tileID] = true;
-        d3_json(url)
-            .then(function(result) {
-                delete inflight[tileID];
-                if (!result) {
-                    throw new Error('Unknown Error');
-                }
-                var vintage = {
-                    start: localeDateString(result.resourceSets[0].resources[0].vintageStart),
-                    end: localeDateString(result.resourceSets[0].resources[0].vintageEnd)
-                };
-                vintage.range = vintageRange(vintage);
 
-                var metadata = { vintage: vintage };
-                cache[tileID].metadata = metadata;
-                if (callback) callback(null, metadata);
-            })
-            .catch(function(err) {
-                delete inflight[tileID];
-                if (callback) callback(err.message);
-            });
+        if (metadataLastZoom !== tileCoord[2]){
+            metadataLastZoom = tileCoord[2];
+            taskQueue.clear();
+        }
+
+        taskQueue.enqueue(() => {
+            d3_json(url)
+                .then(function (result) {
+                    delete inflight[tileID];
+                    if (!result) {
+                        throw new Error('Unknown Error');
+                    }
+                    var vintage = {
+                        start: localeDateString(result.resourceSets[0].resources[0].vintageStart),
+                        end: localeDateString(result.resourceSets[0].resources[0].vintageEnd)
+                    };
+                    vintage.range = vintageRange(vintage);
+
+                    var metadata = { vintage: vintage };
+                    cache[tileID].metadata = metadata;
+                    if (callback) callback(null, metadata);
+                })
+                .catch(function (err) {
+                    delete inflight[tileID];
+                    if (callback) callback(err.message);
+                });
+        });
     };
 
 
@@ -442,42 +444,22 @@ rendererBackgroundSource.Esri = function(data) {
 
 
     esri.getMetadata = function(center, tileCoord, callback) {
+        if (esri.id !== 'EsriWorldImagery') {
+            // rest endpoint is not available for ESRI's "clarity" imagery
+            return callback(null, {});
+        }
         var tileID = tileCoord.slice(0, 3).join('/');
         var zoom = Math.min(tileCoord[2], esri.zoomExtent[1]);
         var centerPoint = center[0] + ',' + center[1];  // long, lat (as it should be)
         var unknown = t('info_panels.background.unknown');
-        var metadataLayer;
         var vintage = {};
         var metadata = {};
 
         if (inflight[tileID]) return;
 
-        switch (true) {
-            case (zoom >= 20 && esri.id === 'EsriWorldImageryClarity'):
-                metadataLayer = 4;
-                break;
-            case zoom >= 19:
-                metadataLayer = 3;
-                break;
-            case zoom >= 17:
-                metadataLayer = 2;
-                break;
-            case zoom >= 13:
-                metadataLayer = 0;
-                break;
-            default:
-                metadataLayer = 99;
-        }
-
-        var url;
         // build up query using the layer appropriate to the current zoom
-        if (esri.id === 'EsriWorldImagery') {
-            url = 'https://services.arcgisonline.com/arcgis/rest/services/World_Imagery/MapServer/';
-        } else if (esri.id === 'EsriWorldImageryClarity') {
-            url = 'https://serviceslab.arcgisonline.com/arcgis/rest/services/Clarity_World_Imagery/MapServer/';
-        }
-
-        url += metadataLayer + '/query?returnGeometry=false&geometry=' + centerPoint + '&inSR=4326&geometryType=esriGeometryPoint&outFields=*&f=json';
+        var url = 'https://services.arcgisonline.com/arcgis/rest/services/World_Imagery/MapServer/4/query';
+        url += '?returnGeometry=false&geometry=' + centerPoint + '&inSR=4326&geometryType=esriGeometryPoint&outFields=*&f=json';
 
         if (!cache[tileID]) {
             cache[tileID] = {};
@@ -486,67 +468,52 @@ rendererBackgroundSource.Esri = function(data) {
             return callback(null, cache[tileID].metadata);
         }
 
-        // accurate metadata is only available >= 13
-        if (metadataLayer === 99) {
-            vintage = {
-                start: null,
-                end: null,
-                range: null
-            };
-            metadata = {
-                vintage: null,
-                source: unknown,
-                description: unknown,
-                resolution: unknown,
-                accuracy: unknown
-            };
+        inflight[tileID] = true;
+        d3_json(url)
+            .then(function(result) {
+                delete inflight[tileID];
 
-            callback(null, metadata);
+                result = result.features.map(f => f.attributes)
+                    .filter(a => a.MinMapLevel <= zoom && a.MaxMapLevel >= zoom)[0];
 
-        } else {
-            inflight[tileID] = true;
-            d3_json(url)
-                .then(function(result) {
-                    delete inflight[tileID];
-                    if (!result) {
-                        throw new Error('Unknown Error');
-                    } else if (result.features && result.features.length < 1) {
-                        throw new Error('No Results');
-                    } else if (result.error && result.error.message) {
-                        throw new Error(result.error.message);
-                    }
+                if (!result) {
+                    throw new Error('Unknown Error');
+                } else if (result.features && result.features.length < 1) {
+                    throw new Error('No Results');
+                } else if (result.error && result.error.message) {
+                    throw new Error(result.error.message);
+                }
 
-                    // pass through the discrete capture date from metadata
-                    var captureDate = localeDateString(result.features[0].attributes.SRC_DATE2);
-                    vintage = {
-                        start: captureDate,
-                        end: captureDate,
-                        range: captureDate
-                    };
-                    metadata = {
-                        vintage: vintage,
-                        source: clean(result.features[0].attributes.NICE_NAME),
-                        description: clean(result.features[0].attributes.NICE_DESC),
-                        resolution: clean(+parseFloat(result.features[0].attributes.SRC_RES).toFixed(4)),
-                        accuracy: clean(+parseFloat(result.features[0].attributes.SRC_ACC).toFixed(4))
-                    };
+                // pass through the discrete capture date from metadata
+                var captureDate = localeDateString(result.SRC_DATE2);
+                vintage = {
+                    start: captureDate,
+                    end: captureDate,
+                    range: captureDate
+                };
+                metadata = {
+                    vintage: vintage,
+                    source: clean(result.NICE_NAME),
+                    description: clean(result.NICE_DESC),
+                    resolution: clean(+Number(result.SRC_RES).toFixed(4)),
+                    accuracy: clean(+Number(result.SRC_ACC).toFixed(4))
+                };
 
-                    // append units - meters
-                    if (isFinite(metadata.resolution)) {
-                        metadata.resolution += ' m';
-                    }
-                    if (isFinite(metadata.accuracy)) {
-                        metadata.accuracy += ' m';
-                    }
+                // append units - meters
+                if (isFinite(metadata.resolution)) {
+                    metadata.resolution += ' m';
+                }
+                if (isFinite(metadata.accuracy)) {
+                    metadata.accuracy += ' m';
+                }
 
-                    cache[tileID].metadata = metadata;
-                    if (callback) callback(null, metadata);
-                })
-                .catch(function(err) {
-                    delete inflight[tileID];
-                    if (callback) callback(err.message);
-                });
-        }
+                cache[tileID].metadata = metadata;
+                if (callback) callback(null, metadata);
+            })
+            .catch(function(err) {
+                delete inflight[tileID];
+                if (callback) callback(err.message);
+            });
 
 
         function clean(val) {
@@ -568,7 +535,7 @@ rendererBackgroundSource.None = function() {
 
 
     source.label = function() {
-        return t.html('background.none');
+        return t.append('background.none');
     };
 
 
@@ -595,7 +562,7 @@ rendererBackgroundSource.Custom = function(template) {
     };
 
     source.label = function() {
-        return t.html('background.custom');
+        return t.append('background.custom');
     };
 
 
@@ -608,7 +575,7 @@ rendererBackgroundSource.Custom = function(template) {
             var parts = cleaned.split('?', 2);
             var qs = utilStringQs(parts[1]);
 
-            ['access_token', 'connectId', 'token'].forEach(function(param) {
+            ['access_token', 'connectId', 'token', 'Signature'].forEach(function(param) {
                 if (qs[param]) {
                     qs[param] = '{apikey}';
                 }
@@ -617,8 +584,9 @@ rendererBackgroundSource.Custom = function(template) {
         }
 
         // from wms/wmts api path parameters
-        cleaned = cleaned.replace(/token\/(\w+)/, 'token/{apikey}');
-
+        cleaned = cleaned
+            .replace(/token\/(\w+)/, 'token/{apikey}')
+            .replace(/key=(\w+)/, 'key={apikey}');
         return 'Custom (' + cleaned + ' )';
     };
 

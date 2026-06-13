@@ -3,7 +3,7 @@ import { t } from '../core/localizer';
 //import { actionChangeTags } from '../actions/change_tags';
 import { actionOrthogonalize } from '../actions/orthogonalize';
 import { geoOrthoCanOrthogonalize } from '../geo/ortho';
-import { utilDisplayLabel } from '../util';
+import { utilDisplayLabel } from '../util/utilDisplayLabel';
 import { validationIssue, validationIssueFix } from '../core/validation';
 import { services } from '../services';
 
@@ -56,27 +56,18 @@ export function validationUnsquareWay(context) {
 
         // user-configurable square threshold
         var storedDegreeThreshold = prefs('validate-square-degrees');
-        var degreeThreshold = isNaN(storedDegreeThreshold) ? DEFAULT_DEG_THRESHOLD : parseFloat(storedDegreeThreshold);
+        var degreeThreshold = isFinite(storedDegreeThreshold) ? Number(storedDegreeThreshold) : DEFAULT_DEG_THRESHOLD;
 
         var points = nodes.map(function(node) { return context.projection(node.loc); });
         if (!geoOrthoCanOrthogonalize(points, isClosed, epsilon, degreeThreshold, true)) return [];
 
-        var autoArgs;
-        // don't allow autosquaring features linked to wikidata
-        if (!entity.tags.wikidata) {
-            // use same degree threshold as for detection
-            var autoAction = actionOrthogonalize(entity.id, context.projection, undefined, degreeThreshold);
-            autoAction.transitionable = false;  // when autofixing, do it instantly
-            autoArgs = [autoAction, t('operations.orthogonalize.annotation.feature', { n: 1 })];
-        }
-
         return [new validationIssue({
             type: type,
             subtype: 'building',
-            severity: 'warning',
+            severity: 'suggestion',
             message: function(context) {
                 var entity = context.hasEntity(this.entityIds[0]);
-                return entity ? t.html('issues.unsquare_way.message', {
+                return entity ? t.append('issues.unsquare_way.message', {
                     feature: utilDisplayLabel(entity, context.graph())
                 }) : '';
             },
@@ -87,8 +78,7 @@ export function validationUnsquareWay(context) {
                 return [
                     new validationIssueFix({
                         icon: 'iD-operation-orthogonalize',
-                        title: t.html('issues.fix.square_feature.title'),
-                        autoArgs: autoArgs,
+                        title: t.append('issues.fix.square_feature.title'),
                         onClick: function(context, completionHandler) {
                             var entityId = this.issue.entityIds[0];
                             // use same degree threshold as for detection
@@ -102,7 +92,7 @@ export function validationUnsquareWay(context) {
                     }),
                     /*
                     new validationIssueFix({
-                        title: t.html('issues.fix.tag_as_unsquare.title'),
+                        title: t.append('issues.fix.tag_as_unsquare.title'),
                         onClick: function(context) {
                             var entityId = this.issue.entityIds[0];
                             var entity = context.entity(entityId);
@@ -125,7 +115,7 @@ export function validationUnsquareWay(context) {
                 .enter()
                 .append('div')
                 .attr('class', 'issue-reference')
-                .html(t.html('issues.unsquare_way.buildings.reference'));
+                .call(t.append('issues.unsquare_way.buildings.reference'));
         }
     };
 

@@ -1,28 +1,25 @@
 import {
     select as d3_select
 } from 'd3-selection';
+import { clamp } from 'es-toolkit/compat';
 
 import { prefs } from '../../core/preferences';
 import { t, localizer } from '../../core/localizer';
 import { svgIcon } from '../../svg/icon';
 import { uiSection } from '../section';
-import { utilDetect } from '../../util/detect';
 
 
 export function uiSectionBackgroundDisplayOptions(context) {
 
     var section = uiSection('background-display-options', context)
-        .label(t.html('background.display_options'))
+        .label(() => t.append('background.display_options'))
         .disclosureContent(renderDisclosureContent);
 
-    var _detected = utilDetect();
     var _storedOpacity = prefs('background-opacity');
     var _minVal = 0;
-    var _maxVal = _detected.cssfilters ? 3 : 1;
+    var _maxVal = 3;
 
-    var _sliders = _detected.cssfilters
-        ? ['brightness', 'contrast', 'saturation', 'sharpness']
-        : ['brightness'];
+    var _sliders = ['brightness', 'contrast', 'saturation', 'sharpness'];
 
     var _options = {
         brightness: (_storedOpacity !== null ? (+_storedOpacity) : 1),
@@ -30,10 +27,6 @@ export function uiSectionBackgroundDisplayOptions(context) {
         saturation: 1,
         sharpness: 1
     };
-
-    function clamp(x, min, max) {
-        return Math.max(min, Math.min(x, max));
-    }
 
     function updateValue(d, val) {
         val = clamp(val, _minVal, _maxVal);
@@ -60,12 +53,13 @@ export function uiSectionBackgroundDisplayOptions(context) {
         var slidersEnter = containerEnter.selectAll('.display-control')
             .data(_sliders)
             .enter()
-            .append('div')
+            .append('label')
             .attr('class', function(d) { return 'display-control display-control-' + d; });
 
         slidersEnter
-            .append('h5')
-            .html(function(d) { return t.html('background.' + d); })
+            .each(function(d) {
+                d3_select(this).call(t.append('background.' + d));
+            })
             .append('span')
             .attr('class', function(d) { return 'display-option-value display-option-value-' + d; });
 
@@ -79,7 +73,7 @@ export function uiSectionBackgroundDisplayOptions(context) {
             .attr('type', 'range')
             .attr('min', _minVal)
             .attr('max', _maxVal)
-            .attr('step', '0.05')
+            .attr('step', '0.01')
             .on('input', function(d3_event, d) {
                 var val = d3_select(this).property('value');
                 if (!val && d3_event && d3_event.target) {
@@ -90,7 +84,7 @@ export function uiSectionBackgroundDisplayOptions(context) {
 
         sildersControlEnter
             .append('button')
-            .attr('title', t('background.reset'))
+            .attr('title', function(d) { return `${t('background.reset')} ${t('background.' + d)}`; })
             .attr('class', function(d) { return 'display-option-reset display-option-reset-' + d; })
             .on('click', function(d3_event, d) {
                 if (d3_event.button !== 0) return;
@@ -102,8 +96,9 @@ export function uiSectionBackgroundDisplayOptions(context) {
         containerEnter
             .append('a')
             .attr('class', 'display-option-resetlink')
+            .attr('role', 'button')
             .attr('href', '#')
-            .html(t.html('background.reset_all'))
+            .call(t.append('background.reset_all'))
             .on('click', function(d3_event) {
                 d3_event.preventDefault();
                 for (var i = 0; i < _sliders.length; i++) {
@@ -119,7 +114,7 @@ export function uiSectionBackgroundDisplayOptions(context) {
             .property('value', function(d) { return _options[d]; });
 
         container.selectAll('.display-option-value')
-            .html(function(d) { return Math.floor(_options[d] * 100) + '%'; });
+            .text(function(d) { return Math.floor(_options[d] * 100) + '%'; });
 
         container.selectAll('.display-option-reset')
             .classed('disabled', function(d) { return _options[d] === 1; });

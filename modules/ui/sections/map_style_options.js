@@ -1,3 +1,5 @@
+import { select as d3_select } from 'd3-selection';
+
 import { t } from '../../core/localizer';
 import { uiTooltip } from '../tooltip';
 import { uiSection } from '../section';
@@ -5,7 +7,7 @@ import { uiSection } from '../section';
 export function uiSectionMapStyleOptions(context) {
 
     var section = uiSection('fill-area', context)
-        .label(t.html('map_data.style_options'))
+        .label(() => t.append('map_data.style_options'))
         .disclosureContent(renderDisclosureContent)
         .expandedByDefault(false);
 
@@ -44,7 +46,7 @@ export function uiSectionMapStyleOptions(context) {
             .append('li')
             .call(uiTooltip()
                 .title(function(d) {
-                    return t.html(name + '.' + d + '.tooltip');
+                    return t.append(name + '.' + d + '.tooltip');
                 })
                 .keys(function(d) {
                     var key = (d === 'wireframe' ? t('area_fill.wireframe.key') : null);
@@ -65,7 +67,9 @@ export function uiSectionMapStyleOptions(context) {
 
         label
             .append('span')
-            .html(function(d) { return t.html(name + '.' + d + '.description'); });
+            .each(function(d) {
+                d3_select(this).call(t.append(name + '.' + d + '.description'));
+            });
 
         // Update
         items = items

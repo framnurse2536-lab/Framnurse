@@ -1,14 +1,15 @@
 import { dispatch as d3_dispatch } from 'd3-dispatch';
-
 import {
     select as d3_select
 } from 'd3-selection';
+import { omit } from 'es-toolkit/compat';
 
 import { utilRebind } from '../../util/rebind';
 import { t } from '../../core/localizer';
 import { actionReverse } from '../../actions/reverse';
-import { osmOneWayTags } from '../../osm';
 import { svgIcon } from '../../svg/icon';
+import { utilCheckTagDictionary } from '../../util';
+import { osmOneWayTags } from '../../osm/tags';
 
 export { uiFieldCheck as uiFieldDefaultCheck };
 export { uiFieldCheck as uiFieldOnewayCheck };
@@ -32,18 +33,23 @@ export function uiFieldCheck(field, context) {
     var _value;
 
 
+    var stringsField = field.resolveReference('stringsCrossReference');
+    if (!options && stringsField.options) {
+        options = stringsField.options;
+    }
+
     if (options) {
         for (var i in options) {
             var v = options[i];
             values.push(v === 'undefined' ? undefined : v);
-            texts.push(field.t.html('options.' + v, { 'default': v }));
+            texts.push(stringsField.t.append('options.' + v, { 'default': v }));
         }
     } else {
         values = [undefined, 'yes'];
-        texts = [t.html('inspector.unknown'), t.html('inspector.check.yes')];
+        texts = [t.append('inspector.unknown'), t.append('inspector.check.yes')];
         if (field.type !== 'defaultCheck') {
             values.push('no');
-            texts.push(t.html('inspector.check.no'));
+            texts.push(t.append('inspector.check.no'));
         }
     }
 
@@ -56,12 +62,9 @@ export function uiFieldCheck(field, context) {
         // where implied oneway tag exists (e.g. `junction=roundabout`) #2220, #1841
         if (field.id === 'oneway') {
             var entity = context.entity(_entityIDs[0]);
-            for (var key in entity.tags) {
-                if (key in osmOneWayTags && (entity.tags[key] in osmOneWayTags[key])) {
-                    _impliedYes = true;
-                    texts[0] = t.html('_tagging.presets.fields.oneway_yes.options.undefined');
-                    break;
-                }
+            if (entity.type === 'way' && !!utilCheckTagDictionary(entity.tags, omit(osmOneWayTags, 'oneway'))) {
+                _impliedYes = true;
+                texts[0] = t.append('_tagging.presets.fields.oneway_yes.options.undefined');
             }
         }
     }
@@ -83,7 +86,8 @@ export function uiFieldCheck(field, context) {
         var icon = pseudoDirection ? '#iD-icon-forward' : '#iD-icon-backward';
 
         selection.selectAll('.reverser-span')
-            .html(t.html('inspector.check.reverser'))
+            .text('')
+            .call(t.append('inspector.check.reverser'))
             .call(svgIcon(icon, 'inline'));
 
         return selection;
@@ -108,7 +112,7 @@ export function uiFieldCheck(field, context) {
 
         enter
             .append('span')
-            .html(texts[0])
+            .call(texts[0])
             .attr('class', 'value');
 
         if (field.type === 'onewayCheck') {
@@ -210,8 +214,12 @@ export function uiFieldCheck(field, context) {
             .property('indeterminate', isMixed || (field.type !== 'defaultCheck' && !_value))
             .property('checked', isChecked(_value));
 
+        const textForValue = textFor(_value);
         text
-            .html(isMixed ? t.html('inspector.multiple_values') : textFor(_value))
+            .text('')
+            .call(isMixed
+                ? t.append('inspector.multiple_values')
+                : typeof textForValue === 'string' ? selection => selection.text(textForValue) : textForValue)
             .classed('mixed', isMixed);
 
         label

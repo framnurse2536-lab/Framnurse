@@ -1,27 +1,36 @@
-import _throttle from 'lodash-es/throttle';
+import { throttle } from 'es-toolkit/compat';
 
 import { dispatch as d3_dispatch } from 'd3-dispatch';
-import { json as d3_json, xml as d3_xml } from 'd3-fetch';
-
-import osmAuth from 'osm-auth';
+import { json as d3_json } from 'd3-fetch';
+import { osmAuth } from 'osm-auth';
 import RBush from 'rbush';
 
 import { JXON } from '../util/jxon';
 import { geoExtent, geoRawMercator, geoVecAdd, geoZoomToScale } from '../geo';
 import { osmEntity, osmNode, osmNote, osmRelation, osmWay } from '../osm';
-import { utilArrayChunk, utilArrayGroupBy, utilArrayUniq, utilRebind, utilTiler, utilQsString } from '../util';
+import { utilArrayChunk, utilArrayGroupBy, utilArrayUniq, utilObjectOmit, utilRebind, utilTiler, utilQsString } from '../util';
+import { localizer } from '../core/localizer.js';
+import { utilGzip } from '../util/util';
+import { osmApiConnections } from '../../config/id.js';
 
 
 var tiler = utilTiler();
 var dispatch = d3_dispatch('apiStatusChange', 'authLoading', 'authDone', 'change', 'loading', 'loaded', 'loadedNotes');
-var urlroot = 'https://www.openstreetmap.org';
-var oauth = osmAuth({
+
+var urlroot = osmApiConnections[0].url;
+var apiUrlroot = osmApiConnections[0].apiUrl || urlroot;
+var redirectPath = window.location.origin + window.location.pathname;
+var oauth = new osmAuth({
     url: urlroot,
-    oauth_consumer_key: '5A043yRSEugj4DJ5TljuapfnrflWDte8jTOcWLlT',
-    oauth_secret: 'aB3jKq1TRsCOUrfOIZ6oQMEDmv2ptV76PA54NGLL',
+    apiUrl: apiUrlroot,
+    client_id: osmApiConnections[0].client_id,
+    scope: 'read_prefs write_prefs write_api read_gpx write_notes',
+    redirect_uri: redirectPath + 'land.html',
     loading: authLoading,
     done: authDone
 });
+var _apiConnections = osmApiConnections;
+
 // hardcode default block of Google Maps
 var _imageryBlocklists = [/.*\.google(apis)?\..*\/(vt|kh)[\?\/].*([xyz]=.*){3}.*/];
 var _tileCache = { toLoad: {}, loaded: {}, inflight: {}, seen: {}, rtree: new RBush() };
@@ -41,6 +50,7 @@ var _off;
 
 // set a default but also load this from the API status
 var _maxWayNodes = 2000;
+let _maxChangesetElements = 10_000;
 
 
 function authLoading() {
@@ -75,23 +85,6 @@ function abortUnwantedRequests(cache, visibleTiles) {
     });
 }
 
-
-function getLoc(attrs) {
-    var lon = attrs.lon && attrs.lon.value;
-    var lat = attrs.lat && attrs.lat.value;
-    return [parseFloat(lon), parseFloat(lat)];
-}
-
-
-function getNodes(obj) {
-    var elems = obj.getElementsByTagName('nd');
-    var nodes = new Array(elems.length);
-    for (var i = 0, l = elems.length; i < l; i++) {
-        nodes[i] = 'n' + elems[i].attributes.ref.value;
-    }
-    return nodes;
-}
-
 function getNodesJSON(obj) {
     var elems = obj.nodes;
     var nodes = new Array(elems.length);
@@ -99,32 +92,6 @@ function getNodesJSON(obj) {
         nodes[i] = 'n' + elems[i];
     }
     return nodes;
-}
-
-function getTags(obj) {
-    var elems = obj.getElementsByTagName('tag');
-    var tags = {};
-    for (var i = 0, l = elems.length; i < l; i++) {
-        var attrs = elems[i].attributes;
-        tags[attrs.k.value] = attrs.v.value;
-    }
-
-    return tags;
-}
-
-
-function getMembers(obj) {
-    var elems = obj.getElementsByTagName('member');
-    var members = new Array(elems.length);
-    for (var i = 0, l = elems.length; i < l; i++) {
-        var attrs = elems[i].attributes;
-        members[i] = {
-            id: attrs.type.value[0] + attrs.ref.value,
-            type: attrs.type.value,
-            role: attrs.role.value
-        };
-    }
-    return members;
 }
 
 function getMembersJSON(obj) {
@@ -140,44 +107,6 @@ function getMembersJSON(obj) {
     }
     return members;
 }
-
-function getVisible(attrs) {
-    return (!attrs.visible || attrs.visible.value !== 'false');
-}
-
-
-function parseComments(comments) {
-    var parsedComments = [];
-
-    // for each comment
-    for (var i = 0; i < comments.length; i++) {
-        var comment = comments[i];
-        if (comment.nodeName === 'comment') {
-            var childNodes = comment.childNodes;
-            var parsedComment = {};
-
-            for (var j = 0; j < childNodes.length; j++) {
-                var node = childNodes[j];
-                var nodeName = node.nodeName;
-                if (nodeName === '#text') continue;
-                parsedComment[nodeName] = node.textContent;
-
-                if (nodeName === 'uid') {
-                    var uid = node.textContent;
-                    if (uid && !_userCache.user[uid]) {
-                        _userCache.toLoad[uid] = true;
-                    }
-                }
-            }
-
-            if (parsedComment) {
-                parsedComments.push(parsedComment);
-            }
-        }
-    }
-    return parsedComments;
-}
-
 
 function encodeNoteRtree(note) {
     return {
@@ -201,7 +130,7 @@ var jsonparsers = {
             timestamp: obj.timestamp,
             user: obj.user,
             uid: obj.uid && obj.uid.toString(),
-            loc: [parseFloat(obj.lon), parseFloat(obj.lat)],
+            loc: [Number(obj.lon), Number(obj.lat)],
             tags: obj.tags
         });
     },
@@ -325,177 +254,51 @@ function parseUserJSON(payload, callback, options) {
     }
 }
 
-var parsers = {
-    node: function nodeData(obj, uid) {
-        var attrs = obj.attributes;
-        return new osmNode({
-            id: uid,
-            visible: getVisible(attrs),
-            version: attrs.version.value,
-            changeset: attrs.changeset && attrs.changeset.value,
-            timestamp: attrs.timestamp && attrs.timestamp.value,
-            user: attrs.user && attrs.user.value,
-            uid: attrs.uid && attrs.uid.value,
-            loc: getLoc(attrs),
-            tags: getTags(obj)
-        });
-    },
+function parseNoteJSON(payload, callback, _options) {
+    const options = { skipSeen: true, ..._options };
+    if (!payload)  {
+        return callback({ message: 'No JSON', status: -1 });
+    }
 
-    way: function wayData(obj, uid) {
-        var attrs = obj.attributes;
-        return new osmWay({
-            id: uid,
-            visible: getVisible(attrs),
-            version: attrs.version.value,
-            changeset: attrs.changeset && attrs.changeset.value,
-            timestamp: attrs.timestamp && attrs.timestamp.value,
-            user: attrs.user && attrs.user.value,
-            uid: attrs.uid && attrs.uid.value,
-            tags: getTags(obj),
-            nodes: getNodes(obj),
-        });
-    },
+    const features = payload.type === 'FeatureCollection' ? payload.features : [payload];
 
-    relation: function relationData(obj, uid) {
-        var attrs = obj.attributes;
-        return new osmRelation({
-            id: uid,
-            visible: getVisible(attrs),
-            version: attrs.version.value,
-            changeset: attrs.changeset && attrs.changeset.value,
-            timestamp: attrs.timestamp && attrs.timestamp.value,
-            user: attrs.user && attrs.user.value,
-            uid: attrs.uid && attrs.uid.value,
-            tags: getTags(obj),
-            members: getMembers(obj)
-        });
-    },
+    const notes = features.map(feature => {
+        const uid = feature.properties.id;
+        if (options.skipSeen) {
+            if (_tileCache.seen[uid]) return null;  // avoid reparsing a "seen" entity
+            _tileCache.seen[uid] = true;
+        }
 
-    note: function parseNote(obj, uid) {
-        var attrs = obj.attributes;
-        var childNodes = obj.childNodes;
-        var props = {};
-
-        props.id = uid;
-        props.loc = getLoc(attrs);
+        const props = {
+            ...feature.properties,
+            loc: feature.geometry.coordinates,
+        };
 
         // if notes are coincident, move them apart slightly
-        var coincident = false;
-        var epsilon = 0.00001;
-        do {
-            if (coincident) {
-                props.loc = geoVecAdd(props.loc, [epsilon, epsilon]);
-            }
-            var bbox = geoExtent(props.loc).bbox();
-            coincident = _noteCache.rtree.search(bbox).length;
-        } while (coincident);
-
-        // parse note contents
-        for (var i = 0; i < childNodes.length; i++) {
-            var node = childNodes[i];
-            var nodeName = node.nodeName;
-            if (nodeName === '#text') continue;
-
-            // if the element is comments, parse the comments
-            if (nodeName === 'comments') {
-                props[nodeName] = parseComments(node.childNodes);
-            } else {
-                props[nodeName] = node.textContent;
-            }
+        if (!_noteCache.note[uid]) {
+            let coincident = false;
+            const epsilon = 0.00001;
+            do {
+                if (coincident) {
+                    props.loc = geoVecAdd(props.loc, [epsilon, epsilon]);
+                }
+                const bbox = geoExtent(props.loc).bbox();
+                coincident = _noteCache.rtree.search(bbox).length;
+            } while (coincident);
+        } else {
+            // we already saw this note: don't change its location again
+            props.loc = _noteCache.note[uid].loc;
         }
 
         var note = new osmNote(props);
         var item = encodeNoteRtree(note);
         _noteCache.note[note.id] = note;
-        _noteCache.rtree.insert(item);
+        updateRtree(item, true);
 
         return note;
-    },
-
-    user: function parseUser(obj, uid) {
-        var attrs = obj.attributes;
-        var user = {
-            id: uid,
-            display_name: attrs.display_name && attrs.display_name.value,
-            account_created: attrs.account_created && attrs.account_created.value,
-            changesets_count: '0',
-            active_blocks: '0'
-        };
-
-        var img = obj.getElementsByTagName('img');
-        if (img && img[0] && img[0].getAttribute('href')) {
-            user.image_url = img[0].getAttribute('href');
-        }
-
-        var changesets = obj.getElementsByTagName('changesets');
-        if (changesets && changesets[0] && changesets[0].getAttribute('count')) {
-            user.changesets_count = changesets[0].getAttribute('count');
-        }
-
-        var blocks = obj.getElementsByTagName('blocks');
-        if (blocks && blocks[0]) {
-            var received = blocks[0].getElementsByTagName('received');
-            if (received && received[0] && received[0].getAttribute('active')) {
-                user.active_blocks = received[0].getAttribute('active');
-            }
-        }
-
-        _userCache.user[uid] = user;
-        delete _userCache.toLoad[uid];
-        return user;
-    }
-};
-
-
-function parseXML(xml, callback, options) {
-    options = Object.assign({ skipSeen: true }, options);
-    if (!xml || !xml.childNodes) {
-        return callback({ message: 'No XML', status: -1 });
-    }
-
-    var root = xml.childNodes[0];
-    var children = root.childNodes;
-
-    var handle = window.requestIdleCallback(function() {
-        _deferred.delete(handle);
-        var results = [];
-        var result;
-        for (var i = 0; i < children.length; i++) {
-            result = parseChild(children[i]);
-            if (result) results.push(result);
-        }
-        callback(null, results);
     });
-    _deferred.add(handle);
-
-
-    function parseChild(child) {
-        var parser = parsers[child.nodeName];
-        if (!parser) return null;
-
-        var uid;
-        if (child.nodeName === 'user') {
-            uid = child.attributes.id.value;
-            if (options.skipSeen && _userCache.user[uid]) {
-                delete _userCache.toLoad[uid];
-                return null;
-            }
-
-        } else if (child.nodeName === 'note') {
-            uid = child.getElementsByTagName('id')[0].textContent;
-
-        } else {
-            uid = osmEntity.id.fromOSM(child.nodeName, child.attributes.id.value);
-            if (options.skipSeen) {
-                if (_tileCache.seen[uid]) return null;  // avoid reparsing a "seen" entity
-                _tileCache.seen[uid] = true;
-            }
-        }
-
-        return parser(child, uid);
-    }
+    callback(undefined, notes);
 }
-
 
 // replace or remove note from rtree
 function updateRtree(item, replace) {
@@ -510,10 +313,6 @@ function updateRtree(item, replace) {
 function wrapcb(thisArg, callback, cid) {
     return function(err, result) {
         if (err) {
-            // 400 Bad Request, 401 Unauthorized, 403 Forbidden..
-            if (err.status === 400 || err.status === 401 || err.status === 403) {
-                thisArg.logout();
-            }
             return callback.call(thisArg, err);
 
         } else if (thisArg.getConnectionId() !== cid) {
@@ -564,6 +363,16 @@ export default {
     },
 
 
+    getUrlRoot: function() {
+        return urlroot;
+    },
+
+
+    getApiUrlRoot: function() {
+        return apiUrlroot;
+    },
+
+
     changesetURL: function(changesetID) {
         return urlroot + '/changeset/' + changesetID;
     },
@@ -610,65 +419,46 @@ export default {
         var that = this;
         var cid = _connectionID;
 
-        function done(err, payload) {
+        function done(err, payloadString) {
             if (that.getConnectionId() !== cid) {
                 if (callback) callback({ message: 'Connection Switched', status: -1 });
                 return;
             }
 
-            var isAuthenticated = that.authenticated();
+            if ((err && _cachedApiStatus === 'online') ||
+                (!err && _cachedApiStatus !== 'online')) {
+                // If the response's error state doesn't match the status,
+                // it's likely we lost or gained the connection so reload the status
+                that.reloadApiStatus();
+            }
 
-            // 400 Bad Request, 401 Unauthorized, 403 Forbidden
-            // Logout and retry the request..
-            if (isAuthenticated && err && err.status &&
-                    (err.status === 400 || err.status === 401 || err.status === 403)) {
-                that.logout();
-                that.loadFromAPI(path, callback, options);
+            if (callback) {
+                if (err) {
+                    // eslint-disable-next-line no-console
+                    console.error('API error:', err);
+                    return callback(err);
+                } else {
+                    const payload = typeof payloadString === 'string' ? JSON.parse(payloadString) : payloadString;
 
-            // else, no retry..
-            } else {
-                // 509 Bandwidth Limit Exceeded, 429 Too Many Requests
-                // Set the rateLimitError flag and trigger a warning..
-                if (!isAuthenticated && !_rateLimitError && err && err.status &&
-                        (err.status === 509 || err.status === 429)) {
-                    _rateLimitError = err;
-                    dispatch.call('change');
-                    that.reloadApiStatus();
-
-                } else if ((err && _cachedApiStatus === 'online') ||
-                    (!err && _cachedApiStatus !== 'online')) {
-                    // If the response's error state doesn't match the status,
-                    // it's likely we lost or gained the connection so reload the status
-                    that.reloadApiStatus();
-                }
-
-                if (callback) {
-                    if (err) {
-                        return callback(err);
+                    if (payload.type === 'FeatureCollection' || payload.type === 'Feature') {
+                        return parseNoteJSON(payload, callback, options);
                     } else {
-                        if (path.indexOf('.json') !== -1) {
-                            return parseJSON(payload, callback, options);
-                        } else {
-                            return parseXML(payload, callback, options);
-                        }
+                        return parseJSON(payload, callback, options);
                     }
                 }
             }
         }
 
         if (this.authenticated()) {
-            return oauth.xhr({ method: 'GET', path: path }, done);
+            return oauth.xhr({
+                method: 'GET',
+                path
+            }, done);
         } else {
-            var url = urlroot + path;
+            var url = apiUrlroot + path;
             var controller = new AbortController();
-            var fn;
-            if (path.indexOf('.json') !== -1) {
-                fn = d3_json;
-            } else {
-                fn = d3_xml;
-            }
 
-            fn(url, { signal: controller.signal })
+            d3_json(url, { signal: controller.signal })
                 .then(function(data) {
                     done(null, data);
                 })
@@ -700,6 +490,19 @@ export default {
 
         this.loadFromAPI(
             '/api/0.6/' + type + '/' + osmID + (type !== 'node' ? '/full' : '') + '.json',
+            function(err, entities) {
+                if (callback) callback(err, { data: entities });
+            },
+            options
+        );
+    },
+
+    // Load a single note by id , XML format
+    // GET /api/0.6/notes/#id
+    loadEntityNote: function(id, callback) {
+        var options = { skipSeen: false };
+        this.loadFromAPI(
+            `/api/0.6/notes/${id}.json`,
             function(err, entities) {
                 if (callback) callback(err, { data: entities });
             },
@@ -785,7 +588,7 @@ export default {
             var options = {
                 method: 'PUT',
                 path: '/api/0.6/changeset/create',
-                options: { header: { 'Content-Type': 'text/xml' } },
+                headers: { 'Content-Type': 'text/xml' },
                 content: JXON.stringify(changeset.asJXON())
             };
             _changeset.inflight = oauth.xhr(
@@ -795,7 +598,7 @@ export default {
         }
 
 
-        function createdChangeset(err, changesetID) {
+        async function createdChangeset(err, changesetID) {
             _changeset.inflight = null;
             if (err) { return callback(err, changeset); }
 
@@ -803,11 +606,17 @@ export default {
             changeset = changeset.update({ id: changesetID });
 
             // Upload the changeset..
+            const xml = JXON.stringify(changeset.osmChangeJXON(changes));
+            const compressed = await utilGzip(xml);
+
+            const headers = { 'Content-Type': 'text/xml' };
+            if (compressed) headers['Content-Encoding'] = 'gzip';
+
             var options = {
                 method: 'POST',
                 path: '/api/0.6/changeset/' + changesetID + '/upload',
-                options: { header: { 'Content-Type': 'text/xml' } },
-                content: JXON.stringify(changeset.osmChangeJXON(changes))
+                headers,
+                content: compressed || xml,
             };
             _changeset.inflight = oauth.xhr(
                 options,
@@ -832,10 +641,20 @@ export default {
                 oauth.xhr({
                     method: 'PUT',
                     path: '/api/0.6/changeset/' + changeset.id + '/close',
-                    options: { header: { 'Content-Type': 'text/xml' } }
+                    headers: { 'Content-Type': 'text/xml' }
                 }, function() { return true; });
             }
         }
+    },
+
+    /** updates the tags on an existing unclosed changeset */
+    // PUT /api/0.6/changeset/#id
+    updateChangesetTags: (changeset) => {
+        return oauth.fetch(`${oauth.options().apiUrl}/api/0.6/changeset/${changeset.id}`, {
+            method: 'PUT',
+            headers: { 'Content-Type': 'text/xml' },
+            body: JXON.stringify(changeset.asJXON())
+        });
     },
 
 
@@ -861,10 +680,10 @@ export default {
         }
 
         utilArrayChunk(toLoad, 150).forEach(function(arr) {
-            oauth.xhr(
-                { method: 'GET', path: '/api/0.6/users.json?users=' + arr.join() },
-                wrapcb(this, done, _connectionID)
-            );
+            oauth.xhr({
+                method: 'GET',
+                path: '/api/0.6/users.json?users=' + arr.join()
+            }, wrapcb(this, done, _connectionID));
         }.bind(this));
 
         function done(err, payload) {
@@ -887,10 +706,10 @@ export default {
             return callback(undefined, _userCache.user[uid]);
         }
 
-        oauth.xhr(
-            { method: 'GET', path: '/api/0.6/user/' + uid + '.json' },
-            wrapcb(this, done, _connectionID)
-        );
+        oauth.xhr({
+            method: 'GET',
+            path: '/api/0.6/user/' + uid + '.json'
+        }, wrapcb(this, done, _connectionID));
 
         function done(err, payload) {
             if (err) return callback(err);
@@ -911,10 +730,10 @@ export default {
             return callback(undefined, _userDetails);
         }
 
-        oauth.xhr(
-            { method: 'GET', path: '/api/0.6/user/details.json' },
-            wrapcb(this, done, _connectionID)
-        );
+        oauth.xhr({
+            method: 'GET',
+            path: '/api/0.6/user/details.json'
+        }, wrapcb(this, done, _connectionID));
 
         function done(err, payload) {
             if (err) return callback(err);
@@ -944,22 +763,17 @@ export default {
         function gotDetails(err, user) {
             if (err) { return callback(err); }
 
-            oauth.xhr(
-                { method: 'GET', path: '/api/0.6/changesets?user=' + user.id },
-                wrapcb(this, done, _connectionID)
-            );
+            oauth.xhr({
+                method: 'GET',
+                path: `/api/0.6/changesets.json?user=${user.id}`
+            }, wrapcb(this, done, _connectionID));
         }
 
-        function done(err, xml) {
+        function done(err, payloadString) {
             if (err) { return callback(err); }
 
-            _userChangesets = Array.prototype.map.call(
-                xml.getElementsByTagName('changeset'),
-                function (changeset) { return { tags: getTags(changeset) }; }
-            ).filter(function (changeset) {
-                var comment = changeset.tags.comment;
-                return comment && comment !== '';
-            });
+            const payload = JSON.parse(payloadString);
+            _userChangesets = payload.changesets.filter(tags => tags.tags.comment);
 
             return callback(undefined, _userChangesets);
         }
@@ -969,46 +783,29 @@ export default {
     // Fetch the status of the OSM API
     // GET /api/capabilities
     status: function(callback) {
-        var url = urlroot + '/api/capabilities';
+        const url = `${apiUrlroot}/api/capabilities.json`;
         var errback = wrapcb(this, done, _connectionID);
-        d3_xml(url)
+        d3_json(url)
             .then(function(data) { errback(null, data); })
             .catch(function(err) { errback(err.message); });
 
-        function done(err, xml) {
+        function done(err, payload) {
             if (err) {
                 // the status is null if no response could be retrieved
                 return callback(err, null);
             }
 
-            // update blocklists
-            var elements = xml.getElementsByTagName('blacklist');
-            var regexes = [];
-            for (var i = 0; i < elements.length; i++) {
-                var regexString = elements[i].getAttribute('regex');  // needs unencode?
-                if (regexString) {
-                    try {
-                        var regex = new RegExp(regexString);
-                        regexes.push(regex);
-                    } catch (e) {
-                        /* noop */
-                    }
-                }
-            }
-            if (regexes.length) {
-                _imageryBlocklists = regexes;
-            }
-
             if (_rateLimitError) {
                 return callback(_rateLimitError, 'rateLimited');
             } else {
-                var waynodes = xml.getElementsByTagName('waynodes');
-                var maxWayNodes = waynodes.length && parseInt(waynodes[0].getAttribute('maximum'), 10);
-                if (maxWayNodes && isFinite(maxWayNodes)) _maxWayNodes = maxWayNodes;
+                _maxWayNodes = payload.api.waynodes.maximum;
 
-                var apiStatus = xml.getElementsByTagName('status');
-                var val = apiStatus[0].getAttribute('api');
-                return callback(undefined, val);
+                _imageryBlocklists = payload.policy.imagery.blacklist.map(item => new RegExp(item.regex, 'i'));
+
+                const maxChangesetElements = payload.api.changesets.maximum_elements;
+                if (!Number.isNaN(maxChangesetElements)) _maxChangesetElements = maxChangesetElements;
+
+                return callback(undefined, payload.api.status.api);
             }
         }
     },
@@ -1019,7 +816,7 @@ export default {
         // throttle to avoid unnecessary API calls
         if (!this.throttledReloadApiStatus) {
             var that = this;
-            this.throttledReloadApiStatus = _throttle(function() {
+            this.throttledReloadApiStatus = throttle(function() {
                 that.status(function(err, status) {
                     if (status !== _cachedApiStatus) {
                         _cachedApiStatus = status;
@@ -1038,6 +835,9 @@ export default {
     },
 
 
+    maxChangesetElements: () => _maxChangesetElements,
+
+
     // Load data (entities) from the API in tiles
     // GET /api/0.6/map?bbox=
     loadTiles: function(projection, callback) {
@@ -1050,6 +850,12 @@ export default {
         var hadRequests = hasInflightRequests(_tileCache);
         abortUnwantedRequests(_tileCache, tiles);
         if (hadRequests && !hasInflightRequests(_tileCache)) {
+            if (_rateLimitError) {
+                // was rate limited, but has settled
+                _rateLimitError = undefined;
+                dispatch.call('change');
+                this.reloadApiStatus();
+            }
             dispatch.call('loaded');    // stop the spinner
         }
 
@@ -1075,23 +881,43 @@ export default {
 
         _tileCache.inflight[tile.id] = this.loadFromAPI(
             path + tile.extent.toParam(),
-            tileCallback,
+            tileCallback.bind(this),
             options
         );
 
         function tileCallback(err, parsed) {
-            delete _tileCache.inflight[tile.id];
             if (!err) {
+                delete _tileCache.inflight[tile.id];
                 delete _tileCache.toLoad[tile.id];
                 _tileCache.loaded[tile.id] = true;
                 var bbox = tile.extent.bbox();
                 bbox.id = tile.id;
                 _tileCache.rtree.insert(bbox);
+            } else {
+                // map tile loading error: e.g. network connection error,
+                // 509 Bandwidth Limit Exceeded, 429 Too Many Requests
+                if (!_rateLimitError && err.status === 509 || err.status === 429) {
+                    // show "API rate limiting" warning
+                    _rateLimitError = err;
+                    dispatch.call('change');
+                    this.reloadApiStatus();
+                }
+                setTimeout(() => {
+                    // retry loading the tiles
+                    delete _tileCache.inflight[tile.id];
+                    this.loadTile(tile, callback);
+                }, 8000);
             }
             if (callback) {
                 callback(err, Object.assign({ data: parsed }, tile));
             }
             if (!hasInflightRequests(_tileCache)) {
+                if (_rateLimitError) {
+                    // was rate limited, but has settled
+                    _rateLimitError = undefined;
+                    dispatch.call('change');
+                    this.reloadApiStatus();
+                }
                 dispatch.call('loaded');     // stop the spinner
             }
         }
@@ -1132,8 +958,8 @@ export default {
         if (_off) return;
 
         var that = this;
-        var path = '/api/0.6/notes?limit=' + noteOptions.limit + '&closed=' + noteOptions.closed + '&bbox=';
-        var throttleLoadUsers = _throttle(function() {
+        var path = `/api/0.6/notes.json?limit=${noteOptions.limit}&closed=${noteOptions.closed}&bbox=`;
+        var throttleLoadUsers = throttle(function() {
             var uids = Object.keys(_userCache.toLoad);
             if (!uids.length) return;
             that.loadUsers(uids, function() {});  // eagerly load user details
@@ -1181,15 +1007,15 @@ export default {
         var comment = note.newComment;
         if (note.newCategory && note.newCategory !== 'None') { comment += ' #' + note.newCategory; }
 
-        var path = '/api/0.6/notes?' + utilQsString({ lon: note.loc[0], lat: note.loc[1], text: comment });
+        var path = '/api/0.6/notes.json?' + utilQsString({ lon: note.loc[0], lat: note.loc[1], text: comment });
 
-        _noteCache.inflightPost[note.id] = oauth.xhr(
-            { method: 'POST', path: path },
-            wrapcb(this, done, _connectionID)
-        );
+        _noteCache.inflightPost[note.id] = oauth.xhr({
+            method: 'POST',
+            path: path
+        }, wrapcb(this, done, _connectionID));
 
 
-        function done(err, xml) {
+        function done(err, payload) {
             delete _noteCache.inflightPost[note.id];
             if (err) { return callback(err); }
 
@@ -1197,7 +1023,7 @@ export default {
             this.removeNote(note);
 
             var options = { skipSeen: false };
-            return parseXML(xml, function(err, results) {
+            return parseNoteJSON(JSON.parse(payload), function(err, results) {
                 if (err) {
                     return callback(err);
                 } else {
@@ -1230,18 +1056,18 @@ export default {
             if (!note.newComment) return; // when commenting, comment required
         }
 
-        var path = '/api/0.6/notes/' + note.id + '/' + action;
+        var path = `/api/0.6/notes/${note.id}/${action}.json`;
         if (note.newComment) {
             path += '?' + utilQsString({ text: note.newComment });
         }
 
-        _noteCache.inflightPost[note.id] = oauth.xhr(
-            { method: 'POST', path: path },
-            wrapcb(this, done, _connectionID)
-        );
+        _noteCache.inflightPost[note.id] = oauth.xhr({
+            method: 'POST',
+            path: path
+        }, wrapcb(this, done, _connectionID));
 
 
-        function done(err, xml) {
+        function done(err, payload) {
             delete _noteCache.inflightPost[note.id];
             if (err) { return callback(err); }
 
@@ -1256,7 +1082,7 @@ export default {
             }
 
             var options = { skipSeen: false };
-            return parseXML(xml, function(err, results) {
+            return parseNoteJSON(JSON.parse(payload), function(err, results) {
                 if (err) {
                     return callback(err);
                 } else {
@@ -1267,14 +1093,28 @@ export default {
     },
 
 
-    switch: function(options) {
-        urlroot = options.urlroot;
+    /* connection options for source switcher (optional) */
+    apiConnections: function(val) {
+        if (!arguments.length) return _apiConnections;
+        _apiConnections = val;
+        return this;
+    },
 
-        oauth.options(Object.assign({
-            url: urlroot,
-            loading: authLoading,
-            done: authDone
-        }, options));
+
+    switch: function(newOptions) {
+        urlroot = newOptions.url;
+        apiUrlroot = newOptions.apiUrl || urlroot;
+        if (newOptions.url && !newOptions.apiUrl) {
+            newOptions = {
+                ...newOptions,
+                apiUrl: newOptions.url
+            };
+        }
+
+        // Copy the existing options, but omit 'access_token'.
+        // (if we did preauth, access_token won't work on a different server)
+        const oldOptions = utilObjectOmit(oauth.options(), 'access_token');
+        oauth.options({...oldOptions, ...newOptions});
 
         this.reset();
         this.userChangesets(function() {});  // eagerly load user details/changesets
@@ -1363,7 +1203,8 @@ export default {
     },
 
 
-    authenticate: function(callback) {
+    /** @param {import('osm-auth').LoginOptions} options */
+    authenticate: function(callback, options) {
         var that = this;
         var cid = _connectionID;
         _userChangesets = undefined;
@@ -1384,7 +1225,13 @@ export default {
             that.userChangesets(function() {});  // eagerly load user details/changesets
         }
 
-        return oauth.authenticate(done);
+        // ensure the locale is correctly set before opening the popup
+        oauth.options({
+            ...oauth.options(),
+            locale: localizer.localeCode(),
+        });
+
+        oauth.authenticate(done, options);
     },
 
 

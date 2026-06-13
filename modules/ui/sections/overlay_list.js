@@ -1,4 +1,4 @@
-import _debounce from 'lodash-es/debounce';
+import { debounce } from 'es-toolkit/compat';
 import { descending as d3_descending, ascending as d3_ascending } from 'd3-array';
 import {
     select as d3_select
@@ -11,7 +11,7 @@ import { uiSection } from '../section';
 export function uiSectionOverlayList(context) {
 
     var section = uiSection('overlay-list', context)
-        .label(t.html('background.overlays'))
+        .label(() => t.append('background.overlays'))
         .disclosureContent(renderDisclosureContent);
 
     var _overlayList = d3_select(null);
@@ -29,7 +29,7 @@ export function uiSectionOverlayList(context) {
             if (description || isOverflowing) {
                 item.call(uiTooltip()
                     .placement(placement)
-                    .title(description || d.name())
+                    .title(() => description || d.name())
                 );
             }
         });
@@ -80,7 +80,7 @@ export function uiSectionOverlayList(context) {
 
         label
             .append('span')
-            .html(function(d) { return d.label(); });
+            .each(function(d) { d.label()(d3_select(this)); });
 
 
         layerList.selectAll('li')
@@ -114,7 +114,7 @@ export function uiSectionOverlayList(context) {
 
     context.map()
         .on('move.overlay_list',
-            _debounce(function() {
+            debounce(function() {
                 // layers in-view may have changed due to map move
                 window.requestIdleCallback(section.reRender);
             }, 1000)

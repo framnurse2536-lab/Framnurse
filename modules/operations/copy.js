@@ -104,17 +104,17 @@ export function operationCopy(context, selectedIDs) {
 
 
     operation.availableForKeypress = function() {
-        var selection = window.getSelection && window.getSelection();
+        const selection = window.getSelection?.();
         // if the user has text selected then let them copy that, not the selected feature
-        return !selection || !selection.toString();
+        return !selection?.toString();
     };
 
 
     operation.tooltip = function() {
         var disable = operation.disabled();
         return disable ?
-            t('operations.copy.' + disable, { n: selectedIDs.length }) :
-            t('operations.copy.description', { n: selectedIDs.length });
+            t.append('operations.copy.' + disable, { n: selectedIDs.length }) :
+            t.append('operations.copy.description', { n: selectedIDs.length });
     };
 
 
@@ -132,7 +132,7 @@ export function operationCopy(context, selectedIDs) {
 
     operation.id = 'copy';
     operation.keys = [uiCmd('⌘C')];
-    operation.title = t('operations.copy.title');
+    operation.title = t.append('operations.copy.title');
     operation.behavior = behaviorOperation(context).which(operation);
 
     return operation;

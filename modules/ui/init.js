@@ -1,3 +1,4 @@
+import { marked } from 'marked';
 import {
     select as d3_select
 } from 'd3-selection';
@@ -53,6 +54,7 @@ export function uiInit(context) {
 
     var _lastPointerType;
 
+    var overMap;
 
     function render(container) {
 
@@ -128,7 +130,7 @@ export function uiInit(context) {
             .on('hitMinZoom.ui', function() {
                 ui.flash
                     .iconName('#iD-icon-no')
-                    .label(t.html('cannot_zoom'))();
+                    .label(t.append('cannot_zoom'))();
             });
 
         container
@@ -159,7 +161,7 @@ export function uiInit(context) {
             .attr('dir', 'ltr')
             .call(map);
 
-        var overMap = content
+        overMap = content
             .append('div')
             .attr('class', 'over-map');
 
@@ -293,7 +295,7 @@ export function uiInit(context) {
             .attr('class', 'user-list')
             .call(uiContributors(context));
 
-        var apiConnections = context.apiConnections();
+        var apiConnections = context.connection().apiConnections();
         if (apiConnections && apiConnections.length > 1) {
             aboutList
                 .append('li')
@@ -320,15 +322,21 @@ export function uiInit(context) {
             .append('a')
             .attr('target', '_blank')
             .attr('href', 'https://github.com/openstreetmap/iD/issues')
+            .attr('aria-label', t('report_a_bug'))
             .call(svgIcon('#iD-icon-bug', 'light'))
-            .call(uiTooltip().title(t.html('report_a_bug')).placement('top'));
+            .call(uiTooltip()
+                .title(() => t.append('report_a_bug'))
+                .placement('top'));
 
         issueLinks
             .append('a')
             .attr('target', '_blank')
             .attr('href', 'https://github.com/openstreetmap/iD/blob/develop/CONTRIBUTING.md#translating')
+            .attr('aria-label', t('help_translate'))
             .call(svgIcon('#iD-icon-translate', 'light'))
-            .call(uiTooltip().title(t.html('help_translate')).placement('top'));
+            .call(uiTooltip()
+                .title(() => t.append('help_translate'))
+                .placement('top'));
 
         aboutList
             .append('li')
@@ -348,7 +356,7 @@ export function uiInit(context) {
 
         ui.hash = behaviorHash(context);
         ui.hash();
-        if (!ui.hash.hadHash) {
+        if (!ui.hash.hadLocation) {
             map.centerZoom([0, 0], 2);
         }
 
@@ -368,7 +376,6 @@ export function uiInit(context) {
 
         var panPixels = 80;
         context.keybinding()
-            .on('⌫', function(d3_event) { d3_event.preventDefault(); })
             .on([t('sidebar.key'), '`', '²', '@'], ui.sidebar.toggle)   // #5663, #6864 - common QWERTY, AZERTY
             .on('←', pan([panPixels, 0]))
             .on('↑', pan([0, panPixels]))
@@ -441,7 +448,7 @@ export function uiInit(context) {
         }
 
         var osm = context.connection();
-        var auth = uiLoading(context).message(t.html('loading_auth')).blocking(true);
+        var auth = uiLoading(context).message(t.addOrUpdate('loading_auth')).blocking(true);
 
         if (osm && auth) {
             osm
@@ -542,12 +549,11 @@ export function uiInit(context) {
         ui.checkOverflow('.top-toolbar');
         ui.checkOverflow('.map-footer-bar');
 
-        // Use outdated code so it works on Explorer
-        var resizeWindowEvent = document.createEvent('Event');
-
-        resizeWindowEvent.initEvent('resizeWindow', true, true);
-
-        document.dispatchEvent(resizeWindowEvent);
+        const event = new Event('resizeWindow', {
+            bubbles: true,
+            cancelable: true
+        });
+        document.dispatchEvent(event);
     };
 
 
@@ -658,14 +664,18 @@ export function uiInit(context) {
             .triggerType(triggerType)
             .operations(operations);
 
-        // render the menu
-        context.map().supersurface.call(_editMenu);
+        // render the menu onto the overmap
+        overMap
+            .call(_editMenu);
     };
 
     ui.closeEditMenu = function() {
+        // try to regularly close the edit menu
+        _editMenu.close();
         // remove any existing menu no matter how it was added
-        context.map().supersurface
-            .select('.edit-menu').remove();
+        if (overMap !== undefined) {
+            overMap.select('.edit-menu').remove();
+        }
     };
 
 
@@ -674,7 +684,7 @@ export function uiInit(context) {
     context.uploader()
         .on('saveStarted.ui', function() {
             _saveLoading = uiLoading(context)
-                .message(t.html('save.uploading'))
+                .message(t.addOrUpdate('save.uploading'))
                 .blocking(true);
             context.container().call(_saveLoading);  // block input during upload
         })
@@ -682,6 +692,11 @@ export function uiInit(context) {
             _saveLoading.close();
             _saveLoading = d3_select(null);
         });
+
+    marked.use({
+        mangle: false,
+        headerIds: false,
+    });
 
     return ui;
 }
